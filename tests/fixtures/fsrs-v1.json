@@ -1,0 +1,189 @@
+{
+  "format": "lexora-backup",
+  "version": 1,
+  "exportedAt": "2026-12-28T10:01:30.000Z",
+  "data": {
+    "library": {
+      "schemaVersion": 1,
+      "words": [
+        {
+          "id": "e",
+          "english": "Snow",
+          "persian": "برف"
+        },
+        {
+          "id": "d",
+          "english": "Rain",
+          "persian": "باران"
+        },
+        {
+          "id": "c",
+          "english": "Leaf",
+          "persian": "برگ"
+        },
+        {
+          "id": "b",
+          "english": "Cloud",
+          "persian": "ابر"
+        },
+        {
+          "id": "a",
+          "english": "River",
+          "persian": "رود",
+          "audioRef": "tts://en-US",
+          "cloze": {
+            "sentence": "A ___ flows.",
+            "answers": [
+              "river"
+            ]
+          }
+        }
+      ],
+      "engine": {
+        "engineVersion": "1.0.0",
+        "schedulerVersion": "ts-fsrs@6.0.1/FSRS-7",
+        "policy": {
+          "timezone": "Asia/Tehran",
+          "desiredRetention": 0.9,
+          "newCardsPerDay": 10,
+          "siblingGapMinutes": 20,
+          "secondaryUnlockMinutes": 60,
+          "maximumIntervalDays": 36500
+        },
+        "seeds": [
+          {
+            "id": "[\"a\",\"recognition\"]",
+            "wordId": "a",
+            "kind": "recognition",
+            "createdAt": "2026-12-28T10:00:00.000Z"
+          },
+          {
+            "id": "[\"a\",\"production\"]",
+            "wordId": "a",
+            "kind": "production",
+            "createdAt": "2026-12-28T10:00:00.000Z"
+          },
+          {
+            "id": "[\"a\",\"listening\"]",
+            "wordId": "a",
+            "kind": "listening",
+            "createdAt": "2026-12-28T10:00:00.000Z"
+          },
+          {
+            "id": "[\"a\",\"context\"]",
+            "wordId": "a",
+            "kind": "context",
+            "createdAt": "2026-12-28T10:00:00.000Z"
+          },
+          {
+            "id": "[\"b\",\"recognition\"]",
+            "wordId": "b",
+            "kind": "recognition",
+            "createdAt": "2026-12-28T10:00:00.000Z"
+          },
+          {
+            "id": "[\"b\",\"production\"]",
+            "wordId": "b",
+            "kind": "production",
+            "createdAt": "2026-12-28T10:00:00.000Z"
+          },
+          {
+            "id": "[\"c\",\"recognition\"]",
+            "wordId": "c",
+            "kind": "recognition",
+            "createdAt": "2026-12-28T10:00:00.000Z"
+          },
+          {
+            "id": "[\"c\",\"production\"]",
+            "wordId": "c",
+            "kind": "production",
+            "createdAt": "2026-12-28T10:00:00.000Z"
+          },
+          {
+            "id": "[\"d\",\"recognition\"]",
+            "wordId": "d",
+            "kind": "recognition",
+            "createdAt": "2026-12-28T10:00:00.000Z"
+          },
+          {
+            "id": "[\"d\",\"production\"]",
+            "wordId": "d",
+            "kind": "production",
+            "createdAt": "2026-12-28T10:00:00.000Z"
+          },
+          {
+            "id": "[\"e\",\"recognition\"]",
+            "wordId": "e",
+            "kind": "recognition",
+            "createdAt": "2026-12-28T10:00:00.000Z"
+          },
+          {
+            "id": "[\"e\",\"production\"]",
+            "wordId": "e",
+            "kind": "production",
+            "createdAt": "2026-12-28T10:00:00.000Z"
+          }
+        ],
+        "events": [
+          {
+            "type": "review",
+            "id": "r0",
+            "cardId": "[\"a\",\"recognition\"]",
+            "at": "2026-12-28T10:00:00.000Z",
+            "rating": "easy",
+            "assessment": "self"
+          },
+          {
+            "type": "review",
+            "id": "r1",
+            "cardId": "[\"b\",\"recognition\"]",
+            "at": "2026-12-28T10:00:10.000Z",
+            "rating": "good",
+            "assessment": "self"
+          },
+          {
+            "type": "review",
+            "id": "r2",
+            "cardId": "[\"c\",\"recognition\"]",
+            "at": "2026-12-28T10:00:20.000Z",
+            "rating": "again",
+            "assessment": "self"
+          },
+          {
+            "type": "review",
+            "id": "r3",
+            "cardId": "[\"d\",\"recognition\"]",
+            "at": "2026-12-28T10:00:30.000Z",
+            "rating": "hard",
+            "assessment": "self"
+          },
+          {
+            "type": "undo",
+            "id": "undo3",
+            "at": "2026-12-28T10:00:40.000Z",
+            "targetReviewId": "r3"
+          }
+        ]
+      },
+      "settings": {
+        "advancedGrades": true,
+        "reviewAlerts": true,
+        "reminderEnabled": true,
+        "reminderTime": "08:15"
+      }
+    },
+    "session": {
+      "id": "synthetic-session",
+      "cardId": "[\"d\",\"recognition\"]",
+      "revealed": true,
+      "startedAt": "2026-12-28T10:00:00.000Z",
+      "reviewIds": [
+        "r0",
+        "r1",
+        "r2"
+      ],
+      "initialCount": 5,
+      "finished": false
+    }
+  }
+}
