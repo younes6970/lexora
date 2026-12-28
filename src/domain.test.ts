@@ -1,0 +1,63 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createLearningEngine} from './lexora-learning-engine.ts';
+import {newLocal,saveWord,deleteWord,startSession,reveal,grade,undo,endSession,snapshot,validateBackup,validateLocal,backupSnapshot,localCount} from './domain.ts';
+const now='2026-12-28T10:00:00.000Z';
+const t=(n:number)=>new Date(Date.parse(now)+n*60_000).toISOString();
+const word={id:'word1',english:'Improve',persian:'بهبود دادن'};
+test('create word, real queue, reveal, Good, exact resume, and undo',async()=>{
+ const e=await createLearningEngine(), d=saveWord(newLocal(),word,now), started=startSession(e,d,now);
+ assert.ok(started.session?.cardId);
+ assert.throws(()=>grade(e,started,'good',now,'r1'),/revealed/);
+ const shown=reveal(started);
+ const restored=await validateLocal(JSON.parse(JSON.stringify(shown)));
+ assert.equal(restored.session?.cardId,started.session?.cardId);
+ assert.equal(startSession(e,restored,now).session?.revealed,true);
+ const reviewed=grade(e,restored,'good',now,'r1');
+ assert.equal(reviewed.session?.finished,true);
+ assert.equal(snapshot(e,reviewed).cards[0]!.fsrs.dueAt,t(10));
+ assert.equal(localCount(e,reviewed,now).reviewed,1);
+ const back=undo(e,reviewed,t(1),'undo1');
+ assert.equal(back.session?.cardId,started.session?.cardId);
+ assert.equal(back.session?.revealed,true);
+ assert.equal(snapshot(e,back).cards[0]!.fsrs.dueAt,now);
+ assert.equal(endSession(back).session,null);
+});
+test('Again waits until actual FSRS due timer, no fake repeat',async()=>{
+ const e=await createLearningEngine(),d=saveWord(newLocal(),word,now);
+ const a=grade(e,reveal(startSession(e,d,now)),'again',now,'r1');
+ assert.equal(a.session?.finished,true);
+ assert.equal(localCount(e,a,now).q.nextDueAt,t(1));
+ assert.equal(localCount(e,endSession(a),t(1)).q.items.length,1);
+});
+test('word editing preserves metadata history and resets tested content only after explicit consent',async()=>{
+ const e=await createLearningEngine(),d=saveWord(newLocal(),word,now);
+ const a=grade(e,reveal(startSession(e,d,now)),'good',now,'r1');
+ const b=saveWord(a,{...word,example:'I improve my English.'},t(1));
+ assert.deepEqual(snapshot(e,a).cards,snapshot(e,b).cards);
+ assert.throws(()=>saveWord(b,{...word,persian:'توسعه دادن'},t(1)),/confirm/);
+ const reset=saveWord(b,{...word,persian:'توسعه دادن'},t(1),true);
+ assert.equal(snapshot(e,reset).activeReviews.length,0);
+ assert.equal(snapshot(e,reset).cards[0]!.fsrs.dueAt,t(1));
+});
+test('deletion removes only matching reviews and undo records, preserving others',async()=>{
+ const e=await createLearningEngine();
+ const other={id:'word2',english:'Learn',persian:'یاد گرفتن'};
+ const data=saveWord(saveWord(newLocal(),other,now),word,now);
+ const first=grade(e,reveal(startSession(e,data,now)),'good',now,'r1');
+ const second=grade(e,reveal(first),'good',t(1),'r2');
+ const reverted=undo(e,second,t(2),'u2');
+ const result=deleteWord(reverted,'word2');
+ const s=snapshot(e,result);
+ assert.equal(result.library.words.length,1);
+ assert.equal(s.activeReviews.length,1);
+ assert.equal(s.events.length,1);
+ assert.equal(result.session?.cardId,null);
+});
+test('library validation rejects unsupported version, malformed word/card relations, and missing journal IDs',async()=>{
+ const d=saveWord(newLocal(),word,now);
+ const valid=backupSnapshot(d);assert.deepEqual(await validateBackup(valid),valid);
+ await assert.rejects(()=>validateBackup({...valid,schemaVersion:9}),/Unsupported/);
+ await assert.rejects(()=>validateBackup({...valid,engine:{...valid.engine,seeds:[]}}),/mismatch/);
+ await assert.rejects(()=>validateBackup({...valid,engine:{...valid.engine,events:[{type:'review',id:'r',cardId:'bad',at:now,rating:'good',assessment:'self'}]}}),/unknown/);
+});

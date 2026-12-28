@@ -1,0 +1,68 @@
+# Lexora — offline vocabulary app (frontend only)
+
+React + TypeScript + Vite, the real FSRS-7 scheduler (`ts-fsrs@6.0.1`), transactional IndexedDB, local JSON file backup, PWA and Capacitor Android/iOS. The Persian RTL V3 design has two tabs, quick add/edit sheet, and one focused review screen. There is **no account, server, database service, API URL, or sign-in**. All study data and scheduling run on the device. Initial data is empty; optionally add three sample words to try it.
+
+## Web development and build
+
+Node.js >=24 and npm. Exact package versions are pinned in package-lock.json.
+
+```sh
+npm ci
+npm run dev
+npm run typecheck
+npm test
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4175
+```
+
+Open the development/preview URL. Deployment needs only static files (the content of `dist/`); the optional Dockerfile.web builds and serves static assets. No environment configuration or reverse proxy is required.
+
+The web build generates a versioned service worker that caches the built app shell, local fonts, icons, and static assets. Offline reopen is available after a successful online visit and activation. Native Capacitor bundles the app locally and does not register a service worker. Clearing browser/app data may erase your learning history.
+
+## Backup and migration
+
+From Settings → «پشتیبان‌گیری و انتقال واژه‌ها», export the local JSON file. It contains the complete word list, FSRS seeds and immutable journal, scheduling policy, study session and settings. It is plain JSON, not encrypted. Save it somewhere secure. The web version downloads it; Android/iOS use explicit Filesystem cache export and the native Share sheet when available. Lexora never transmits the file automatically; the user chooses the destination.
+
+Import a file using the native/browser file picker: the application validates the version, word/card relations, journal replay, and data shape, then asks before replacement. Bad or unsupported files cannot replace local data. The previous dataset is retained in IndexedDB and can be restored explicitly. Notification permission/time is destination-device-specific and stays unchanged on backup import. Source weights/model must remain compatible. Older local app records from the prior prototype migrate automatically without data destruction.
+
+## Native setup
+
+Both platform source projects have been scaffolded and synced with Capacitor 9.2.1, App, Local Notifications, Filesystem and Share plugins. Branded launcher icons and splash assets are included. The Linux environment here did not have Android SDK/JDK configuration or Xcode. Native compilation, signing, marketplace submission and real-device file sharing/notification delivery remain **unverified**.
+
+- Android template: min SDK 26, compile/target SDK 37, Gradle wrapper 9.8.2. Install compatible Android Studio/JDK/Android SDK. Current app ID is `ir.lexora.app`; confirm final package ID before public release. Build release in Android Studio and protect signing keys. No backend URL, network permission flow or external site loading required. Android app backup is disabled, cleartext traffic disabled and exact-alarm permission removed. OS/device-transfer behavior can vary.
+- iOS template: iOS 16.0 minimum, Swift Package Manager. On macOS with a compatible Xcode, configure development team and signing. Filesystem plugin's required-reason FileTimestamp privacy manifest (`C617.1`) is included as a target resource; verify final generated manifest and App Store declarations before any release.
+- Build with `npm run build`, sync `npx cap sync android` / `npx cap sync ios`, open IDE via `npx cap open android` / `npx cap open ios`. The convenience scripts `npm run android` and `npm run ios` combine those steps. If regenerating platform directories, `npx cap add android` / `npx cap add ios --packagemanager SPM` create source scaffolds.
+- Daily reminders use explicit user opt-in and inexact native local notifications, with no background server. Browser version does not claim delivery while closed. Actual delivery depends on operating system permissions and battery policies.
+- Test on devices: word edit keyboard, review/undo/resume, exact due schedule, offline persistence, JSON import/export/share, notification permission and actual reminder delivery, local speech, insets and signing. No APK/AAB or IPA produced here.
+
+## Main files
+
+- `src/lexora-learning-engine.ts`: pinned FSRS-7 engine, independent card modes, scheduling, immutable event replay/undo.
+- `src/domain.ts`: words/sessions, real schedule calls, confirmation-gated reset for changed tested meanings, validated local restoration.
+- `src/storage.ts`: transactional IndexedDB with local revision conflict protection and previous backup retention.
+- `src/backup-format.ts`: versioned portable JSON serializer/parser and device-specific reminder preservation.
+- `src/backup.ts`: explicit Blob download in web, Filesystem/Share in native and file picker import.
+- `src/App.tsx`: V3 UX; two grades Again/Good default, optional Hard/Easy; exact due time labels from engine preview.
+- `src/reminders.ts`: opt-in native local daily reminders; no automatic permission prompts and no web scheduling claim.
+
+The engine persists seeds/full events/config, and reconstructs FSRS card state on each change. Each recognition, production, listening and curated cloze card has its own schedule. Cards rather than words are the daily new quota unit. Recognition comes first; other modes unlock after successful recognition and spacing. Again schedules a real short-term step, not an instant fake retry. Speech uses only locally installed English voices where the device exposes them (localService); absent voice yields a clear message, not a remote call. Cloze answers are curated, not generated. Current UI self-assesses recall; it does not claim independently verified proficiency.
+
+## Tests
+
+`npm test`: 23 tests cover actual TS-FSRS scheduling, new/due/sibling policy, session reveal/grade/undo/resume, metadata edits, deletion, JSON backup validation, local record migration and transactional IndexedDB. TypeScript strict check and production build pass.
+
+Browser smoke test (requires an installed compatible Chromium/Playwright browser):
+
+```sh
+npm run build
+npm run preview -- --host 127.0.0.1 --port 4175
+# second terminal:
+npm run test:browser
+# optionally set LEXORA_BROWSER_PATH to a compatible system Chromium executable
+```
+
+Covers mobile RTL review, hidden answer, real Good/Again, pause+reload exact prompt, undo, word save/search, offline shell reopen, IndexedDB persistence, and local JSON backup export/import with rejection/confirmation/restore. Native runtime remains unverified.
+
+## Scope
+
+Mobile-only V3 UI, progressively disclosed details, listening/cloze, four grades, settings and file backup. No deployment, paid external API, analytics tracking, store submission or signed build is included.

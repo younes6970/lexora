@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.playwright/
+test-results/
+android/.gradle/
+android/local.properties
+ios/App/Pods/
