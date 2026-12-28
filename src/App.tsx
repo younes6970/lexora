@@ -1,7 +1,9 @@
+import {CategoryManager,CategorySelect,Vocabulary} from './Vocabulary.tsx';
+import {FALLBACK_ID,moveWords,type Category} from './categories.ts';
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {Capacitor,registerPlugin} from '@capacitor/core';
 import {App as NativeApp} from '@capacitor/app';
-import {type SchedulerId,getPrompt,normalizeAnswer,type LearningEngine,type GradeName,type Prompt} from './lexora-learning-engine.ts';
+import {type SchedulerId,getPrompt,type LearningEngine,type GradeName,type Prompt} from './lexora-learning-engine.ts';
 import {type LocalData,type Word,type Settings,nowISO,uid,newLocal,validateLocal,localCount,currentCard,startSession,reveal,grade,undo,endSession,saveWord,deleteWord,testedContentChanged,seedSamples,applyPreferences,prepareEngine,withDeviceSettings,backupSnapshot} from './domain.ts';
 import {loadLocal,saveLocal,loadBackup,LocalConflict,type RecordData} from './storage.ts';
 import {exportBackup,importBackupFile} from './backup.ts';
@@ -27,24 +29,31 @@ function Sheet({children,onClose,title}:{children:ReactNode;onClose:()=>void;tit
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();return()=>{if(d?.open)d.close()}},[]);
  return <dialog ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();onClose()}}><div className="sheet"><div className="handle"/><div className="sheet-head"><h2>{title}</h2><button className="icon" type="button" aria-label="بستن" onClick={onClose}>×</button></div>{children}</div></dialog>
 }
-function WordEditor({word,onClose,onSave,onDelete,busy}:{word:Word|undefined;onClose:()=>void;onSave:(w:Word,reset:boolean)=>Promise<void>;onDelete:(id:string)=>Promise<void>;busy:boolean}){
+function WordEditor({categories,initialCategory,word,onClose,onSave,onDelete,busy}:{categories:readonly Category[];initialCategory:string;word:Word|undefined;onClose:()=>void;onSave:(w:Word,reset:boolean,category:string)=>Promise<void>;onDelete:(id:string)=>Promise<void>;busy:boolean}){
+ const [category,setCategory]=useState(initialCategory);
+ const contentEdited=useRef(false);
  const [english,setEnglish]=useState(word?.english??''),[persian,setPersian]=useState(word?.persian??''),[example,setExample]=useState(word?.example??''),[exampleTranslation,setExampleTranslation]=useState(word?.exampleTranslation??''),[ipa,setIpa]=useState(word?.ipa??''),[cloze,setCloze]=useState(word?.cloze?.sentence??''),[clozeAnswers,setClozeAnswers]=useState(word?.cloze?.answers.join('، ')??''),[listening,setListening]=useState(!!word?.audioRef),[enAliases,setEnAliases]=useState(word?.englishAlternatives?.join('، ')??''),[faAliases,setFaAliases]=useState(word?.persianAlternatives?.join('، ')??'');
  const [error,setError]=useState('');
  const alternatives=(s:string)=>s.split(/[،;\n]/).map(s=>s.trim()).filter(Boolean);
  async function submit(e:FormEvent){e.preventDefault();setError('');
   if(!english.trim()||!persian.trim())return;
+  if(word&&!contentEdited.current){
+   try{await onSave(word,false,category)}catch(e){setError(message(e))}
+   return;
+  }
   const w:Word={id:word?.id??uid(),english:english.trim(),persian:persian.trim(),
     ...(example.trim()?{example:example.trim()}:{}),...(exampleTranslation.trim()?{exampleTranslation:exampleTranslation.trim()}:{}),...(ipa.trim()?{ipa:ipa.trim()}:{}),
     ...(listening?{audioRef:'tts://en-US'}:{}),...(cloze.trim()?{cloze:{sentence:cloze.trim(),answers:alternatives(clozeAnswers)}}:{}),
     ...(enAliases.trim()?{englishAlternatives:alternatives(enAliases)}:{}),...(faAliases.trim()?{persianAlternatives:alternatives(faAliases)}:{})};
   if((!!cloze.trim())!==(!!clozeAnswers.trim())){setError('برای تمرین جای خالی، جمله و پاسخ هر دو ضروری هستند.');return}
   let reset=false;if(word&&testedContentChanged(word,w)){reset=window.confirm('با تغییر واژه یا معنی، سابقه تمرین این واژه بازنشانی می‌شود. ادامه؟');if(!reset)return}
-  try{await onSave(w,reset)}catch(e){setError(message(e))}
+  try{await onSave(w,reset,category)}catch(e){setError(message(e))}
  }
  return <Sheet title={word?'ویرایش واژه':'واژه جدید'} onClose={onClose}>
- <form onSubmit={submit}>
+ <form onSubmit={submit} onChange={e=>{if(!(e.target instanceof HTMLSelectElement))contentEdited.current=true}}>
  <label htmlFor="term">واژه یا عبارت انگلیسی</label><input id="term" placeholder="e.g. improve" value={english} onChange={e=>setEnglish(e.target.value)} dir="ltr" required autoComplete="off" maxLength={120}/>
  <label htmlFor="meaning">معنی فارسی</label><input id="meaning" placeholder="مثلاً بهتر شدن" value={persian} onChange={e=>setPersian(e.target.value)} required autoComplete="off" maxLength={160}/>
+ {categories.length>1&&<label>دستهٔ واژه<CategorySelect categories={categories} label="دستهٔ واژه" value={category} onChange={setCategory}/></label>}
  <details><summary>جزئیات اختیاری</summary>
  <label htmlFor="example">مثال انگلیسی</label><input id="example" dir="ltr" placeholder="I want to improve my English." value={example} onChange={e=>setExample(e.target.value)} maxLength={300}/>
  <label htmlFor="translation">ترجمه مثال</label><input id="translation" value={exampleTranslation} onChange={e=>setExampleTranslation(e.target.value)} maxLength={300}/>
@@ -145,6 +154,7 @@ function Speak({term,notify}:{term:string;notify:(s:string)=>void}){
 }
 
 export default function App(){
+ const [filter,setFilter]=useState(''),[managing,setManaging]=useState(false);
  const [record,setRecord]=useState<RecordData|null>(null),[engine,setEngine]=useState<LearningEngine|null>(null),[fatal,setFatal]=useState(''),[tab,setTab]=useState<'today'|'words'>('today'),[editor,setEditor]=useState<string|null|undefined>(undefined),[settings,setSettings]=useState(false),[reviewOpen,setReviewOpen]=useState(false),[search,setSearch]=useState(''),[toast,setToast]=useState(''),[busy,setBusy]=useState(false),[clock,setClock]=useState(nowISO);
  const recordRef=useRef<RecordData|null>(null),engineRef=useRef<LearningEngine|null>(null),lock=useRef(false),toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const notify=useCallback((s:string)=>{setToast(s);if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),3600)},[]);
@@ -153,9 +163,9 @@ export default function App(){
  }catch(e){if(mounted)setFatal(message(e))}})();return()=>{mounted=false}},[]);
  useEffect(()=>{const timer=setInterval(()=>setClock(nowISO()),20_000);const refresh=()=>setClock(nowISO());window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}},[]);
  useEffect(()=>{if(!Capacitor.isNativePlatform())return;let remove:undefined|(()=>void);let cancelled=false;
-  void NativeApp.addListener('backButton',()=>{if(editor!==undefined)setEditor(undefined);else if(settings)setSettings(false);else if(reviewOpen){setReviewOpen(false);setTab('today')}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
+  void NativeApp.addListener('backButton',()=>{if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(settings)setSettings(false);else if(reviewOpen){setReviewOpen(false);setTab('today')}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
   return()=>{cancelled=true;remove?.()};
- },[editor,settings,reviewOpen,tab]);
+ },[editor,managing,settings,reviewOpen,tab]);
  async function commit(change:(d:LocalData,e:LearningEngine)=>LocalData,backup=false):Promise<boolean>{
   if(lock.current||!recordRef.current||!engineRef.current)return false;
   lock.current=true;setBusy(true);
@@ -187,7 +197,7 @@ export default function App(){
  const data=record.data,session=data.session,q=stats?.q,snap=stats?.s,card=snap&&currentCard(snap,data),word=data.library.words.find(w=>w.id===card?.seed.wordId),prompt:Prompt|undefined=card&&word?getPrompt(word,card.seed):undefined;
  const advanced=engine.schedulerId!=='leitner:1'&&data.library.settings.advancedGrades;
  const available=q?.items.length??0,reviewed=stats?.reviewed??0;
- const dueCards=new Set(q?.items.map(i=>i.card.seed.wordId)??[]);
+ const activeFilter=data.library.categories.some(c=>c.id===filter)?filter:'';
  const hasSession=!!session;
  const canResume=!!session&&(!session.finished||session.reviewIds.length>0);
  const start=async()=>{if(toastTimer.current)clearTimeout(toastTimer.current);setToast('');if(await commit((d,e)=>startSession(e,d)))if(recordRef.current?.data.session){setReviewOpen(true);setTab('today')}};
@@ -197,7 +207,6 @@ export default function App(){
  const doUndo=async()=>{if(await commit((d,e)=>undo(e,d)))notify('آخرین پاسخ بازگردانده شد.')};
  let preview:Readonly<Record<GradeName,string>>|undefined;
  if(card&&snap&&session?.revealed){try{preview=engine.preview(snap,card.seed.id,clock)}catch{}}
- const filtered=data.library.words.filter(w=>!search.trim()||normalizeAnswer(w.english,'en').includes(normalizeAnswer(search,'en'))||normalizeAnswer(w.persian,'fa').includes(normalizeAnswer(search,'fa')));
  const selectedWord=data.library.words.find(w=>w.id===editor);
  const backupReplace=async(next:LocalData)=>commit(()=>next,true);
  const restoreBackup=async()=>{try{const backup=await loadBackup();if(!backup){notify('نسخه محلی قبلی وجود ندارد.');return}if(!window.confirm('نسخه محلی قبلی جایگزین داده فعلی شود؟'))return;
@@ -213,13 +222,8 @@ export default function App(){
  {!stats&&<p className="error" role="alert">زمان دستگاه را بررسی کن؛ تاریخ مرورها باید صحیح باشد.</p>}
  {!data.library.words.length&&<button className="quiet sample-button" disabled={busy} onClick={()=>{void(async()=>{if(await commit(d=>seedSamples(d)))notify('سه واژه نمونه اضافه شد.')})()}}>شروع با ۳ واژه نمونه</button>}
  </>:<>
- <h1 className="title">واژه‌های من</h1><p className="sub">{fa(data.library.words.length)} واژه در دفترچه شخصی</p>
- <label htmlFor="search" className="sr">جستجوی واژه</label><input id="search" type="search" className="search" placeholder="جستجوی کلمه یا معنی" value={search} onChange={e=>setSearch(e.target.value)} autoComplete="off"/>
- <div>{filtered.map(w=>{
-  const cards=snap?.cards.filter(c=>c.seed.wordId===w.id)??[];const reviewedSome=cards.some(c=>c.schedule.lastReviewAt);const due=dueCards.has(w.id);
-  return <button className="word-row" key={w.id} onClick={()=>setEditor(w.id)}><span className="initial" dir="ltr">{w.english[0]?.toUpperCase()??'A'}</span><span className="word-body"><b>{w.english}</b><small>{w.persian}</small></span><span className={'status-tag '+(due?'due-tag':'')}>{due?'مرور':reviewedSome?'مرور شده':'واژه جدید'}</span></button>
- })}
- {!filtered.length&&<p className="thin">{search?'واژه‌ای پیدا نشد.':'هنوز واژه‌ای نداری. از دکمه + شروع کن.'}</p>}</div>
+ <Vocabulary data={data} busy={busy} save={commit} filter={activeFilter} onFilter={setFilter}
+  search={search} setSearch={setSearch} onManage={()=>setManaging(true)} onEdit={setEditor} snapshot={snap} queue={q}/>
  </>}</main>
  <nav aria-label="ناوبری اصلی"><button className="tab" aria-current={tab==='today'?'page':'false'} onClick={()=>setTab('today')}><Icon name="home"/>امروز</button><div className="fabgroup"><button className="addfab" aria-label="افزودن واژه" onClick={()=>setEditor(null)}>+</button>واژه جدید</div><button className="tab" aria-current={tab==='words'?'page':'false'} onClick={()=>setTab('words')}><Icon name="words"/>واژه‌های من</button></nav>
  </div>
@@ -238,7 +242,13 @@ export default function App(){
  <><button className="primary" disabled={busy} onClick={()=>void commit(d=>reveal(d))}>نمایش پاسخ</button><div className="quiet hint-footer">{card.seed.kind==='listening'?'واژه‌ای که شنیدی را به یاد بیاور.':'برای دیدن جواب، کارت را هم می‌توانی لمس کنی.'}</div></>}</div>
  </>}
  </section>}
- {editor!==undefined&&<WordEditor key={editor??'new'} word={selectedWord} busy={busy} onClose={()=>setEditor(undefined)} onSave={async(w,reset)=>{if(await commit(d=>saveWord(d,w,nowISO(),reset))){setEditor(undefined);notify('واژه ذخیره شد ✓')}else throw new Error('ذخیره انجام نشد.')} } onDelete={async id=>{if(await commit(d=>deleteWord(d,id))){setEditor(undefined);notify('واژه حذف شد')}}}/>}
+ {managing&&<Sheet title="مدیریت دسته‌ها" onClose={()=>setManaging(false)}>
+  <CategoryManager data={data} busy={busy} save={commit}/>
+ </Sheet>}
+ {editor!==undefined&&<WordEditor categories={data.library.categories} initialCategory={selectedWord?data.library.membership[selectedWord.id]!:(tab==='words'&&activeFilter||FALLBACK_ID)} key={editor??'new'} word={selectedWord} busy={busy} onClose={()=>setEditor(undefined)} onSave={async(w,reset,category)=>{if(await commit(d=>{
+   const saved=w===selectedWord?d:saveWord(d,w,nowISO(),reset);
+   return saved.library.membership[w.id]===category?saved:moveWords(saved,[w.id],category);
+  })){setEditor(undefined);notify('واژه ذخیره شد ✓')}else throw new Error('ذخیره انجام نشد.')} } onDelete={async id=>{if(await commit(d=>deleteWord(d,id))){setEditor(undefined);notify('واژه حذف شد')}}}/>}
  {settings&&<SettingsSheet key={record.revision} data={data} busy={busy} notify={notify} onClose={()=>setSettings(false)} onReplace={backupReplace} onRestore={restoreBackup} onSave={async(prefs,limit,method)=>{
   if(await commit(d=>{
    if(d!==data)throw new Error('تنظیمات تغییر کرده است.');

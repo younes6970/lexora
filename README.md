@@ -21,7 +21,9 @@ The web build generates a versioned service worker that caches the built app she
 
 ## Backup and migration
 
-The IndexedDB database and revision format stay unchanged. Local library schema 2 and portable backup version 2 store `library.engine.schedulerId` as `fsrs:7`, `sm2:1` or `leitner:1`. The v1 reader requires the original pinned FSRS version and preserves the session and journal. Migration happens in memory, with v2 written on the next save or export. Older apps cannot read v2 exports. Keep the original file when moving between versions.
+The existing IndexedDB database, revision checks and previous-backup slot are unchanged. Local library schema 3 and portable backup version 3 use the same library payload. The ordered `library.categories` array defines priority. Each category has a stable ID and a name. `library.membership` maps every word ID to exactly one category ID, separate from card seeds and the review journal. The reserved `uncategorized` category («بدون دسته‌بندی») cannot be removed. Confirmed category deletion moves its words there.
+
+The v1 reader requires the original pinned FSRS version. The v2 reader retains `library.engine.schedulerId` (`fsrs:7`, `sm2:1` or `leitner:1`). Both readers assign all existing words to `uncategorized` in memory and preserve the original journal and session. The next save or export writes v3. Keep the original file for older apps, which cannot read v3 exports. Missing or unknown v3 memberships are rejected before replacement.
 
 Settings → «روش مرور» changes the global method after confirmation. The current session ends and the selected scheduler replays the original events at their recorded times. Leitner uses two grades and retains the advanced preference for other methods.
 

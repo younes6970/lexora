@@ -1,0 +1,75 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({executablePath:process.env.LEXORA_BROWSER_PATH});
+try{
+ for(const width of [320,390,430]){
+  const p=await browser.newPage({viewport:{width,height:740},isMobile:true,hasTouch:true,locale:'fa-IR'});
+  p.setDefaultTimeout(4500);
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  const click=name=>p.getByRole('button',{name,exact:true}).click();
+  const filter=name=>p.locator('.category-filters').getByRole('button',{name,exact:true}).click();
+  const row=term=>p.locator('.word-row').filter({hasText:term});
+  async function fit(){
+   assert.ok(await p.evaluate(()=>Array.from(document.querySelectorAll('main,dialog,.sheet,.vocab-search,.category-tools,.word-row')).every(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).direction==='rtl')));
+  }
+  await p.goto(process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175');
+  await click('واژه‌های من');
+  await click('مدیریت دسته‌ها');
+  for(const name of ['خانه','سفر']){
+   await p.locator('#category-name').fill(name);
+   await click('افزودن');
+   await p.locator('.category-row strong').getByText(name,{exact:true}).waitFor();
+  }
+  await click('بالا بردن سفر');
+  await p.waitForFunction(()=>document.querySelectorAll('.category-row strong')[1]?.textContent==='سفر');
+  await p.locator('.category-row').filter({hasText:'سفر'}).getByText('تغییر نام').click();
+  await p.locator('#category-name').fill('سفرها');
+  await click('ذخیره نام');
+  await p.getByText('سفرها',{exact:true}).last().waitFor();
+  await fit();
+  await click('بستن');
+  await filter('خانه');
+  for(const term of ['Lake','River']){
+   await click('افزودن واژه');
+   assert.equal(await p.locator('.category-select option:checked').innerText(),'خانه');
+   await p.locator('#term').fill(term);
+   await p.locator('#meaning').fill('آب');
+   await fit();
+   await click('ذخیره واژه');
+   await row(term).waitFor();
+  }
+  await p.locator('#search').fill('lake');
+  assert.equal(await p.locator('.word-row').count(),1);
+  await p.locator('#search').fill('');
+  await click('انتخاب');
+  await row('Lake').click();await row('River').click();
+  await p.getByLabel('دسته مقصد').selectOption({label:'سفرها'});
+  await fit();
+  await click('انتقال (۲)');
+  await p.locator('.word-row').first().waitFor({state:'hidden'});
+  await filter('سفرها');
+  assert.equal(await p.locator('.word-row').count(),2);
+  await row('Lake').click();
+  await p.locator('.category-select').selectOption({label:'خانه'});
+  await click('ذخیره واژه');
+  await row('Lake').waitFor({state:'hidden'});
+  await filter('خانه');
+  await row('Lake').waitFor();
+  await row('Lake').click();
+  await p.locator('#meaning').fill('دریاچه');
+  p.once('dialog',d=>d.accept());
+  await click('ذخیره واژه');
+  await row('Lake').getByText('دریاچه').waitFor();
+  await filter('همه');
+  assert.equal(await p.locator('.word-row').count(),2);
+  await fit();
+  await filter('بدون دسته‌بندی');
+  await click('امروز');
+  await click('شروع مرور');
+  assert.equal(await p.locator('.term').innerText(),'River');
+  assert.deepEqual(errors,[]);
+  console.log(width,'passed');
+  await p.close();
+ }
+}finally{await browser.close()}

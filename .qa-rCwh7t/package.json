@@ -1,0 +1,43 @@
+{
+  "name": "lexora-mobile",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build && node scripts/build-sw.mjs",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --experimental-strip-types --test src/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "android": "npm run build && cap sync android && cap open android",
+    "ios": "npm run build && cap sync ios && cap open ios",
+    "test:browser": "node tests/browser-smoke.mjs && node tests/method-switch.mjs && node tests/review-alerts.mjs && node tests/category-mobile.mjs"
+  },
+  "dependencies": {
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/local-notifications": "9.0.1",
+    "@capacitor/share": "9.0.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "ts-fsrs": "6.0.1",
+    "web-push": "3.6.7"
+  },
+  "devDependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/cli": "9.2.1",
+    "@capacitor/ios": "9.2.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "fake-indexeddb": "6.2.9",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

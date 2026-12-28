@@ -13,7 +13,9 @@ import {parseBackup,serializeBackup} from './backup-format.ts';
 const record={revision:1,data:backup.data};
 const at=backup.exportedAt;
 const {schedulerVersion,...journal}=backup.data.library.engine;
-const migrated={...backup.data,library:{...backup.data.library,schemaVersion:2,engine:{...journal,schedulerId:'fsrs:7'}}};
+const migrated={...backup.data,library:{...backup.data.library,schemaVersion:3,
+ categories:[{id:'uncategorized',name:'بدون دسته‌بندی'}],
+ membership:Object.fromEntries(backup.data.library.words.map(w=>[w.id,'uncategorized'])),engine:{...journal,schedulerId:'fsrs:7'}}};
 
 async function checkReplay(data:LocalData){
  const engine=await createLearningEngine(data.library.engine.policy);
@@ -42,7 +44,7 @@ test('v1 portable backup restores the schedule while retaining destination alert
  destination.library.settings.reviewAlerts=false;
  const restored=await parseBackup(JSON.stringify(backup),destination);
  assert.deepEqual(restored.library.settings,{...destination.library.settings,advancedGrades:true});
- assert.deepEqual(JSON.parse(serializeBackup(await validateLocal(record.data),at)),{...backup,version:2,data:migrated});
+ assert.deepEqual(JSON.parse(serializeBackup(await validateLocal(record.data),at)),{...backup,version:3,data:migrated});
  await checkReplay(restored);
 });
 

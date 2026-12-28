@@ -40,7 +40,7 @@ test('switch rebuilds from actual history, invalidates the session and restores 
  }
 });
 
-test('v2 round trips all methods, retains destination alerts and rejects mixed or unknown formats',async()=>{
+test('current backup round trips all methods, retains destination alerts and rejects mixed or unknown formats',async()=>{
  const original=await validateLocal(legacy.data),dest=newLocal();
  dest.library.settings.reviewAlerts=false;
  for(const id of ['fsrs:7','sm2:1','leitner:1'] as const){
@@ -48,7 +48,7 @@ test('v2 round trips all methods, retains destination alerts and rejects mixed o
   assert.deepEqual(await parseBackup(serializeBackup(next,at),dest),withDeviceSettings(next,dest));
  }
  const raw=JSON.parse(serializeBackup(original,at));
- for(const invalid of [{...raw,version:1},{...raw,version:3},{...legacy,version:2}]){
+ for(const invalid of [{...raw,version:1},{...raw,version:4},{...legacy,version:2}]){
   await assert.rejects(parseBackup(JSON.stringify(invalid),dest));
  }
  for(const id of ['fsrs:8','sm2:0','leitner:2',null,undefined]){

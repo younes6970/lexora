@@ -1,0 +1,67 @@
+
+> lexora-mobile@1.0.0 test
+> node --experimental-strip-types --test src/*.test.ts
+
+✔ JSON roundtrip keeps words, FSRS journal and exact session; device reminder settings do not transfer (57.486625ms)
+✔ invalid/corrupt backup cannot replace local data (0.655625ms)
+✔ legacy device record migrates without removing its word history (0.474167ms)
+✔ fsrs:7 v2 migration and category edits preserve exact replay, reminders and pending session (65.081417ms)
+✔ sm2:1 v2 migration and category edits preserve exact replay, reminders and pending session (10.533291ms)
+✔ leitner:1 v2 migration and category edits preserve exact replay, reminders and pending session (36.350041ms)
+✔ word lifecycle and category validation are atomic (3.523792ms)
+✔ bad imports and stale writes preserve current and previous IndexedDB records (62.280166ms)
+✔ fsrs:7 skips empty groups and fills one global budget with 5 + 15 eligible cards (149.996875ms)
+✔ fsrs:7 preserves revealed card across cutoff, undo and global due order with no allowance (8.343959ms)
+✔ sm2:1 skips empty groups and fills one global budget with 5 + 15 eligible cards (3.137958ms)
+✔ sm2:1 preserves revealed card across cutoff, undo and global due order with no allowance (4.228833ms)
+✔ leitner:1 skips empty groups and fills one global budget with 5 + 15 eligible cards (11.153708ms)
+✔ leitner:1 preserves revealed card across cutoff, undo and global due order with no allowance (2.488083ms)
+✔ blocked siblings do not prevent the following category filling the budget (2.366209ms)
+✔ two categories keep chronological due priority after reversal with zero new cards (8.189708ms)
+✔ create word, real queue, reveal, Good, exact resume, and undo (91.251459ms)
+✔ Again waits until actual FSRS due timer, no fake repeat (3.243292ms)
+✔ word editing preserves metadata history and resets tested content only after explicit consent (10.824792ms)
+✔ deletion removes only matching reviews and undo records, preserving others (10.940917ms)
+✔ library validation rejects unsupported version, malformed word/card relations, and missing journal IDs (1.291625ms)
+✔ v1 local record preserves exact FSRS replay, undo, revealed session and queues (91.435416ms)
+✔ v1 portable backup restores the schedule while retaining destination alerts (7.731542ms)
+✔ all four grades commit the pinned due time on the resumed card (9.935625ms)
+✔ Leitner: immediate eligibility, destination intervals, box 5 cap and reset from every box (82.737959ms)
+✔ Leitner: binary live grades, historical successes, duplicate IDs and exact undo (3.01475ms)
+✔ Leitner: interval cap preserves promotion, invalid dates and limits fail (0.228584ms)
+✔ stable separate cards, optional content gates (2.469375ms)
+✔ retrieval prompts and accepted alternatives (1.06475ms)
+✔ initial queue only recognition; siblings are gated (119.557334ms)
+✔ preview exact timestamps; scheduler returns separate immutable state (9.700375ms)
+✔ again books an initial short step and does not unlock siblings (1.598333ms)
+✔ success unlocks separate practice; gap blocks siblings (2.696542ms)
+✔ due learning card gets priority over new words (0.726042ms)
+✔ new limit is card introduction count in configured time zone (1.023084ms)
+✔ same id retry is harmless; conflicting event rejected (0.761625ms)
+✔ undo appends a journal event and precisely restores memory state (3.439167ms)
+✔ multi-event replay after JSON serialization matches exact card state (2.6005ms)
+✔ invalid event policy is rejected, including wrong answer marked hard (0.728208ms)
+✔ reviewing early via normal queue cannot accidentally reschedule (0.736625ms)
+✔ new seed may be added later without changing existing review history (0.630417ms)
+✔ explicit FSRS identity preserves v1 replay and rejects unsupported versions (0.623375ms)
+✔ fresh word priority applies before quota and never overrides due or sibling rules (1.772333ms)
+✔ switch rebuilds from actual history, invalidates the session and restores precise FSRS dates (103.819625ms)
+✔ current backup round trips all methods, retains destination alerts and rejects mixed or unknown formats (2.897875ms)
+✔ stale switch and failed replay leave active and previous records intact (8.5855ms)
+✔ native review replacements follow each selected queue; undo clears only review IDs (36.755084ms)
+✔ obsolete native request cannot install stale dates after cancellation (2.191417ms)
+✔ SM-2 v1: initial state, quality mapping and exact 24-hour steps (1.125875ms)
+✔ SM-2 third grade uses updated ease and matches each immutable preview (0.546292ms)
+✔ SM-2 ease floor, high ease, lapse and capped growth (0.301417ms)
+✔ SM-2 rejects invalid limits, timestamps, backward reviews and date overflow (0.322792ms)
+✔ SM-2 shared journal: retries, lapse, exact undo, independent siblings and replay (27.314084ms)
+✔ SM-2 replays historical early answers without allowing early live submissions (1.462917ms)
+✔ IndexedDB roundtrip, transactional revision check and backup restore source (10.771834ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 674.988125

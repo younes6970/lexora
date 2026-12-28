@@ -1,14 +1,15 @@
+import {FALLBACK_ID,initialOrganization,validateOrganization,type Organization} from './categories.ts';
 import {createCardSeeds,createLearningEngine,getPrompt,DEFAULT_POLICY,ENGINE_VERSION,SCHEDULER_VERSION,
  type Word,type CardSeed,type LearningEvent,type LearningPolicy,type LearningSnapshot,type ReviewEvent,type GradeName,type LearningEngine,type SchedulerId} from './lexora-learning-engine.ts';
 export type {Word,GradeName};
 export type Settings={reviewAlerts?:boolean;advancedGrades:boolean;reminderEnabled:boolean;reminderTime:string};
 export type Journal={engineVersion:typeof ENGINE_VERSION;schedulerId:SchedulerId;policy:LearningPolicy;seeds:CardSeed[];events:LearningEvent[]};
-export type BackupData={schemaVersion:2;words:Word[];engine:Journal;settings:Settings};
+export type BackupData=Organization & {schemaVersion:3;words:Word[];engine:Journal;settings:Settings};
 export type Session={id:string;cardId:string|null;revealed:boolean;startedAt:string;reviewIds:string[];initialCount:number;finished:boolean};
 export type LocalData={library:BackupData;session:Session|null};
 export const nowISO=()=>new Date().toISOString();
 export const uid=():string=>globalThis.crypto.randomUUID?.()??Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-export const newLocal=():LocalData=>({library:{schemaVersion:2,words:[],engine:{engineVersion:ENGINE_VERSION,schedulerId:'fsrs:7',policy:{...DEFAULT_POLICY},seeds:[],events:[]},settings:{advancedGrades:false,reminderEnabled:false,reminderTime:'20:00'}},session:null});
+export const newLocal=():LocalData=>({library:{schemaVersion:3,...initialOrganization(),words:[],engine:{engineVersion:ENGINE_VERSION,schedulerId:'fsrs:7',policy:{...DEFAULT_POLICY},seeds:[],events:[]},settings:{advancedGrades:false,reminderEnabled:false,reminderTime:'20:00'}},session:null});
 export const backupSnapshot=(d:LocalData)=>d.library;
 export function getWord(d:LocalData,id:string){return d.library.words.find(w=>w.id===id)}
 export function snapshot<S extends LearningSnapshot>(engine:{schedulerId:SchedulerId;replay(seeds:CardSeed[],events:LearningEvent[]):S},d:LocalData):S{
@@ -33,14 +34,28 @@ export function withDeviceSettings(source:LocalData,current:LocalData):LocalData
  return {...source,library:{...source.library,settings:{...source.library.settings,reviewAlerts,reminderEnabled,reminderTime}}};
 }
 export function currentCard(s:LearningSnapshot,d:LocalData){return s.cards.find(c=>c.seed.id===d.session?.cardId)}
-export function currentQueue(engine:LearningEngine,d:LocalData,at=nowISO()){return engine.buildQueue(snapshot(engine,d),at)}
+// Only fresh candidates are ranked. Keep an eligible paused card inside the daily
+// selection even if a move put its word below the quota cutoff.
+function freshOrder(d:LocalData,resume=true){
+ const {categories,membership,engine}=d.library;
+ if(categories.length===1&&!d.session?.cardId)return undefined;
+ const ranks=new Map(categories.map((c,index)=>[c.id,index]));
+ const order=new Map(Object.entries(membership).map(([id,category])=>[id,ranks.get(category)!]));
+ const current=resume&&d.session?.cardId;
+ if(current){
+  const seed=engine.seeds.find(s=>s.id===current);
+  if(seed)order.set(seed.wordId,-1);
+ }
+ return order;
+}
+export function currentQueue(engine:LearningEngine,d:LocalData,at=nowISO()){return engine.buildQueue(snapshot(engine,d),at,50,freshOrder(d))}
 function withEvents(d:LocalData,s:LearningSnapshot):LocalData{return {...d,library:{...d.library,engine:{...d.library.engine,events:[...s.events]}}}}
 function nextSession(engine:LearningEngine,d:LocalData,s:LearningSnapshot,at:string,session:Session):Session{
- const next=engine.buildQueue(s,at).items[0]?.card.seed.id??null;
+ const next=engine.buildQueue(s,at,50,freshOrder(d,false)).items[0]?.card.seed.id??null;
  return {...session,cardId:next,revealed:false,finished:!next};
 }
 export function startSession(engine:LearningEngine,d:LocalData,at=nowISO()):LocalData{
- const s=snapshot(engine,d), q=engine.buildQueue(s,at);
+ const s=snapshot(engine,d), q=engine.buildQueue(s,at,50,freshOrder(d));
  if(d.session){
   if(d.session.finished)return d;
   if(d.session.cardId&&q.items.some(x=>x.card.seed.id===d.session!.cardId))return d;
@@ -57,7 +72,7 @@ export function grade(engine:LearningEngine,d:LocalData,rating:GradeName,at=nowI
  const session=d.session;
  if(!session?.cardId||!session.revealed||session.finished)throw new Error('Review must be revealed before rating');
  const e:ReviewEvent={type:'review',id:eventId,cardId:session.cardId,at,rating,assessment:'self'};
- const s=engine.append(snapshot(engine,d),e);
+ const s=engine.append(snapshot(engine,d),e,freshOrder(d));
  const next=withEvents(d,s);
  return {...next,session:nextSession(engine,next,s,at,{...session,reviewIds:[...session.reviewIds,eventId]})};
 }
@@ -102,18 +117,21 @@ export function saveWord(d:LocalData,word:Word,at=nowISO(),resetConfirmed=false)
  const existingIds=new Set(next.library.engine.seeds.map(s=>s.id));
  const seeds=[...next.library.engine.seeds,...createCardSeeds(edited,at).filter(s=>!existingIds.has(s.id))];
  const words=old?next.library.words.map(w=>w.id===old.id?edited:w):[edited,...next.library.words];
- return {...next,library:{...next.library,words,engine:{...next.library.engine,seeds}}};
+ const membership=old?next.library.membership:{...next.library.membership,[word.id]:FALLBACK_ID};
+ return {...next,library:{...next.library,words,membership,engine:{...next.library.engine,seeds}}};
 }
 export function deleteWord(d:LocalData,id:string):LocalData{
  const next=removeCards(d,new Set(d.library.engine.seeds.filter(s=>s.wordId===id).map(s=>s.id)));
- return {...next,library:{...next.library,words:next.library.words.filter(w=>w.id!==id)}};
+ const membership={...next.library.membership};
+ delete membership[id];
+ return {...next,library:{...next.library,membership,words:next.library.words.filter(w=>w.id!==id)}};
 }
 export function seedSamples(d:LocalData,at=nowISO()):LocalData{
  const samples=[{english:'Improve',persian:'بهبود دادن، بهتر شدن',example:'I want to improve my English.'},{english:'Curious',persian:'کنجکاو',example:'She is curious about the world.'},{english:'Reliable',persian:'قابل اعتماد',example:'She is a reliable friend.'}];
  return samples.reduce((v,s)=>saveWord(v,{...s,id:uid()},at),d);
 }
 export function localCount(engine:LearningEngine,d:LocalData,at=nowISO()){
- const s=snapshot(engine,d),q=engine.buildQueue(s,at);
+ const s=snapshot(engine,d),q=engine.buildQueue(s,at,50,freshOrder(d));
  const date=new Intl.DateTimeFormat('en-CA',{timeZone:d.library.engine.policy.timezone,year:'numeric',month:'2-digit',day:'2-digit'});
  const day=date.format(new Date(at)), reviewed=new Set(s.activeReviews.filter(r=>date.format(new Date(r.event.at))===day).map(r=>r.event.cardId)).size;
  const learned=new Set(s.cards.filter(c=>c.schedule.phase==='review').map(c=>c.seed.wordId)).size;
@@ -125,14 +143,17 @@ export async function validateBackup(value:unknown):Promise<BackupData>{
  const raw=value as {schemaVersion?:unknown;engine?:Record<string,unknown>};
  if(!raw.engine||typeof raw.engine!=='object')throw new Error('Unsupported learning engine');
  // v1 had one pinned FSRS version. v2 stores a versioned method ID instead.
- let d:BackupData;
+ const legacy=raw.schemaVersion===1||raw.schemaVersion===2;
+ if(legacy&&('categories' in value||'membership' in value))throw new Error('Unexpected legacy category data');
+ let source:unknown;
  if(raw.schemaVersion===1){
   const {schedulerVersion,...journal}=raw.engine;
   if(schedulerVersion!==SCHEDULER_VERSION||'schedulerId' in journal)throw new Error('Unsupported legacy scheduler');
-  d={...value,schemaVersion:2,engine:{...journal,schedulerId:'fsrs:7'}} as BackupData;
- }else if(raw.schemaVersion===2&&!('schedulerVersion' in raw.engine)){
-  d=value as BackupData;
+  source={...value,engine:{...journal,schedulerId:'fsrs:7'}};
+ }else if((raw.schemaVersion===2||raw.schemaVersion===3)&&!('schedulerVersion' in raw.engine)){
+  source=value;
  }else throw new Error('Unsupported backup format');
+ const d=source as BackupData;
  if(!Array.isArray(d.words)||!d.engine||!Array.isArray(d.engine.seeds)||!Array.isArray(d.engine.events)||!d.settings)throw new Error('Unsupported backup format');
  if(d.words.length>10000||d.engine.seeds.length>40000||d.engine.events.length>300000)throw new Error('Backup exceeds supported size');
  if(d.engine.engineVersion!==ENGINE_VERSION||!['fsrs:7','sm2:1','leitner:1'].includes(d.engine.schedulerId)||!d.engine.policy||typeof d.engine.policy.timezone!=='string'||Object.keys(DEFAULT_POLICY).some(k=>!Object.hasOwn(d.engine.policy,k)))throw new Error('Unsupported learning engine version');
@@ -156,8 +177,10 @@ export async function validateBackup(value:unknown):Promise<BackupData>{
   for(const seed of actual)getPrompt(w,seed);
  }
  if(d.engine.seeds.some(s=>!seen.has(s.wordId)))throw new Error('Unlinked card');
+ const migrated:BackupData=legacy?{...d,schemaVersion:3,...initialOrganization(seen)}:d;
+ validateOrganization(migrated,seen);
  const e=await createLearningEngine(d.engine.policy,d.engine.schedulerId);e.replay(d.engine.seeds,d.engine.events);
- return structuredClone(d);
+ return structuredClone(migrated);
 }
 export async function validateLocal(data:unknown):Promise<LocalData>{
  if(!data||typeof data!=='object')throw new Error('Invalid local data');
