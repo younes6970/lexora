@@ -1,6 +1,6 @@
 # Lexora — Living Codex Development Handoff
 
-Document revision: 1.0 | 2026-12-28
+Document revision: 1.1 | 2026-12-28
 Repository: https://github.com/younes6970/lexora
 Inspected remote baseline: `main` at `90ef5bc65391f3349c25cc901584652395afeb1d`.
 Status: planning only; no implementation has been performed by this handoff.
@@ -23,6 +23,8 @@ Suggested repository location: `docs/LEXORA-CODEX-HANDOFF.md`. Keep any existing
 Lexora is a mobile-first vocabulary companion for language learners, initially English/Persian. It is not a full language course. Users create personal word cards, practice active recall, and review when due. Keep the two-tab Today / Vocabulary experience, quick add/edit sheet, one focused review screen, Persian RTL, and minimal decisions.
 
 **Goal of this release:** introduce selectable scheduling algorithms without resetting a learner's progress. The default and recommended method is the existing FSRS-7. Add SM-2 and Leitner as optional global learning methods in Settings. All three are local, deterministic schedulers using the same actual review history. A user must not need an account or internet access to study or switch methods.
+
+**Additional approved goal:** organize personal vocabulary into ordered categories (collections) without changing individual schedules. Categories govern the organization and introduction of new cards only, not the scheduling algorithm, review eligibility, learning history or notifications for already-introduced cards. See Section 4A for the separate staged work and dependencies. Prepare the scheduler/queue boundary for this feature during LEX-SCH-01; do not implement category UI or persistence in that task.
 
 **Do not implement Half-Life Regression (HLR) now.** Its research implementation is MIT licensed, but trained weights, representative learning data, and evaluation are separate work. Revisit only when the owner approves and there is sufficient appropriate, consented data. Do not add a placeholder HLR option, fake trained model, telemetry, data collection or backend for it.
 
@@ -53,6 +55,10 @@ Switching is recalculation from actual history, not transferring EF into FSRS st
 
 Retain stable card IDs, independent scheduling per card kind, chronological events, exact review times, UTC timestamps, explicit local day policy, undo and daily quota. A preview must be side-effect free, and its result must match the committed due date at the same timestamp. Use injected clocks in tests. Do not use global mutable scheduler state, random interval fuzzing in alternatives, invented recall probabilities, or hard-coded UI-only times. Bound all intervals, validate inputs and guard overflow. Keep new, due and overdue ordering, including recognition unlock and sibling behavior. Only FSRS exposes an estimated recall probability; return null/not applicable for SM-2 and Leitner, do not claim mastery from algorithm-specific states.
 
+### Category-ready queue boundary
+
+Keep scheduler/model policy separate from collection metadata and queue-selection policy. Allow an optional typed new-card ordering/selection context at the shared queue boundary (or an equivalent pure, separately tested seam), defaulting to current behavior. No category identifier or priority belongs in a scheduler's memory state, card seed identity, review event, learning-step rules or scheduler version. Apply category ordering only to eligible fresh cards: compute the remaining global budget and sibling eligibility first, order eligible fresh cards by category then the existing deterministic tie-breaks within a category, and consume the budget when selecting cards. Due/learning queues, due dates and reminder times for reviewed cards remain category-independent. LEX-SCH-01 establishes this separation; the LEX-CAT tasks implement and expose the feature. Without category data, FSRS and all existing queue fixtures must remain identical.
+
 ### Method behavior
 
 | Option | Intended behavior | Rating semantics |
@@ -76,7 +82,7 @@ Acceptance: documented baseline and reproductions; no app behavior changed; exac
 ### LEX-SCH-01 — Extract interchangeable scheduler contract
 Dependencies: SCH-00. Status: TODO.
 - Refactor existing FSRS engine behind a pure scheduler adapter and normalized schedule view. Preserve existing public/domain contracts where sensible; replace hardwired FSRS field accesses in shared logic with normalized values. Keep journal, queue/prompt rules and policies in shared engine; no new visible option.
-- Registry/factory resolves explicit scheduler identity/version; unknown IDs must fail clearly, never silently change algorithms. Preserve pinned FSRS policy and deterministic results.
+- Registry/factory resolves explicit scheduler identity/version; unknown IDs must fail clearly, never silently change algorithms. Preserve pinned FSRS policy and deterministic results. Keep the shared queue independent of scheduler-specific state, and introduce the category-ready fresh-card ordering seam described in Section 3 (default identity behavior); no actual category feature yet.
 Acceptance: old FSRS fixtures match exactly for all grades, new/due ordering, reviewTimes, undo, sibling unlock, date and quota; existing tests/build/browser behavior unchanged; no duplicated journal or UI scheduling rules.
 
 ### LEX-SCH-02 — Add SM-2 adapter
@@ -106,6 +112,48 @@ Dependencies: SCH-04. Status: TODO.
 - Verify old fixtures and all prior tests, no network needed for study, no regressions with existing opt-in alert paths. Test multi-tab write conflict and backup integrity. Record actual performance for synthetic representative decks; address material regressions, do not invent timings.
 Acceptance: all required tests pass or explicit blocker recorded (no false completion); build works; no unsolicited network, existing PWA and Capacitor behavior preserved. Native compilation, signing, phone speech/alerts and closed-PWA delivery cannot be marked verified without actual evidence. No APK/AAB/IPA or deployment requested.
 
+## 4A. Vocabulary categories — approved follow-on feature
+
+### Product contract
+
+Categories are organizational collections, not courses, algorithm profiles, levels, or separate review queues. The learner can create, rename, reorder and move words between categories. Use a single category per word in this release, with a built-in fallback ("بدون دسته‌بندی") for uncategorized/legacy words. Do not duplicate words or cards to represent membership. Use stable IDs and an explicit ordering for categories, not names or array positions as identity. Choose a safe deterministic default: newly created categories append to the end; the fallback remains available and ordered deterministically. All data stays local.
+
+- No forced 100-word maximum, no required category size, no hard progress gate, active/inactive toggle, or permanent "learned/completed" status. A category may contain any practical number of words supported by existing storage limits, and its words can be edited or moved. Use the existing global daily **new-card** limit (currently 10 cards/day); do not introduce a separate per-category limit or change the default in this release. A user can organize a batch of 100 words if they want. A word may have multiple independently scheduled cards, so word counts and new-card budgets must be labelled separately.
+- A category's priority controls only which eligible **new** cards are introduced first. After collecting all eligible due/relearning cards in the same existing order, fill the remaining global daily new-card allowance from categories in their user-defined order. If the first category has fewer eligible new cards than the allowance, continue to the next category until the budget is used or no eligible new cards remain. Do not wait for all words in a category to become mature; do not advance the global new-card budget for a rename, reorder, move, future review, or repeat attempt. Use the actual first review of each stable card to count introduction as before.
+- New-card ordering within a category uses the existing card-kind priority and deterministic tie-breaks. Maintain recognition-first unlock, sibling gap, independent card modes, and de-duplication; skip currently blocked cards and continue with other eligible new cards (including the next category). No early review or sibling bypass to fill a quota. If the review workload is high or the user pauses, always prioritize due cards and allow the remaining due workload to be resumed; never mark it completed or hide it because a category or daily new quota is full. Today's new allowance may go unused. Do not add a hidden adaptive quota formula in this release.
+- The Today experience remains one combined review across every category. Due/overdue/learning/relearning cards retain the original algorithm's due time, availability, queue priority, reviewTimes and reminder handling regardless of category or category position. A full category, empty category, category reassignment, or lack of new-card allowance must not prevent a due card from being reviewed. No terminal mastery claim or forgetting of the prior category when new cards begin elsewhere.
+- Moving a word moves its organizational membership only. Preserve its word ID, every card seed and card ID, exact creation/review timestamps, entire review/undo event history, current scheduler identity and model state, all due dates, and daily first-review counts. Moving a word while a session is paused must not discard the current card or reveal state solely because its category changed; preserve it where still eligible and use existing resume validation. Renaming or reordering has no memory-model effect. Do not call meaning-change reset when editing category metadata.
+- Category deletion requires confirmation and must move its words to the fallback category without deleting them or resetting history. The fallback itself cannot be deleted. No bulk destructive actions. Reuse existing revision lock/backup retention and import validation. Legacy datasets/backup files without categories map to the fallback with exactly the same learning schedules and preferences. Current backups include category IDs, word membership and priority; invalid/orphan references or unknown versions must not overwrite active data. Preserve device-local reminder state on restore. Avoid conflicting migration versions with LEX-SCH-04; inspect the actual schema before choosing the next one.
+
+### UX contract (mobile-first, two existing tabs)
+
+Vocabulary: one horizontal filter for "همه" and categories, plus a small add/manage affordance. Create/rename/reorder categories in a simple existing-style sheet with clear up/down controls (drag may be optional, not the only control). Keep quick-add term and meaning required; use the current category as a default when adding from its filter, otherwise fallback. Optional category selector in the existing word editor. Support moving one word, and a simple selection-based bulk move if it fits without a new main screen. Avoid extra mandatory steps, dashboards, drag-only interactions, large explanatory cards, or separate category review screens.
+
+Show category progress as factual counts, e.g. words in the category, new words/cards, introduced cards, and due cards. Do not show a permanent "100% learned" claim or equate seeing a card once with mastery. The existing Today review button remains the primary action and takes cards from all categories in the approved order. Display count/activity labels in Persian RTL, with understandable distinctions between words and cards. Users may freely reorganize without having to manage algorithm settings per category.
+
+### Example (deterministic test, not a new default)
+
+Suppose the learner explicitly chooses a global budget of 20 new cards today and there are no eligible due cards remaining. Category A has 5 eligible new, independent cards, category B has 30, and C has 50. The new queue includes 5 from A and 15 from B. If A has another card blocked by its sibling, it stays gated and does not prevent B filling the remaining budget. If a reviewed card from A becomes due, it is included in the global due queue even when new cards are being introduced from B/C or the new budget is already exhausted. Moving a reviewed word from A to C changes only membership; due date and event history remain exactly identical for FSRS-7, SM-2 and Leitner.
+
+Reference: Anki's distinction between new-card limits, due reviews, and deck organization supports the separation; the exact ordering, single-category model, no hard review cap, and user experience above are Lexora product decisions, not an instruction to copy Anki: https://docs.ankiweb.net/manual/deck-options.
+
+### LEX-CAT-01 — Local category model, migration and data operations
+Dependencies: LEX-SCH-01, LEX-SCH-04. Status: TODO.
+- Model stable category IDs/order and single word membership separately from learning data, with the reserved fallback; add pure create/rename/reorder/move/delete-category operations; validate limits, nonempty names, IDs, membership, and references. No new UI yet.
+- Implement backwards-compatible local/portable format migration and rollback-safe storage; preserve all scheduler data, previous backups, pending sessions and per-device notification settings. Use atomic save with existing revision protection; do not create a second database. Document fallback mapping and agreed migration version.
+Acceptance: legacy FSRS and new multi-algorithm fixture imports with no category data preserve exact schedules, seeds, events, policy, selected method and sessions. Create/rename/reorder/delete category and move one/multiple words change only metadata; delete reassigns without deleting words. Conflicts/invalid imports leave active data unchanged. No duplicated cards, invalid/orphan references or reset of history. Backup round-trip restores order, membership, selected method and journal.
+
+### LEX-CAT-02 — Category-prioritized new-card queue and existing Vocabulary UX
+Dependencies: LEX-CAT-01, LEX-SCH-02, LEX-SCH-03. Status: TODO.
+- Connect the category metadata to the shared fresh-card queue seam. Keep all due/learning/relearning phases, reviewTimes, scheduler previews, sibling gates and global daily card budget unchanged; use deterministic category priority and fallback for eligible new cards. Make all UI changes within Vocabulary, existing quick add/edit and category management sheet. Preserve search and all-words view; filtering must not change Today review eligibility.
+- Add a small selector, rename/reorder and safe deletion controls, single/multi-word move where supported, and factual progress counts. Default category selection must not introduce mandatory fields or duplicate cards.
+Acceptance: example 5+15 passes with 20 global allowance; exhausted/empty categories hand off to next eligible category; blocked siblings skipped, recognition gate intact, quota is global; if no new budget, due cards across all categories still appear in original priority order. Category ordering changes only new-card selection. Reordering/moving a reviewed word under all three algorithms leaves every review timestamp and dueAt unchanged; resume and undo do not lose the reviewed card. Add/edit/search/filter/move/reorder work at 320/390/430px Persian RTL, no new tab or separate review queue.
+
+### LEX-CAT-03 — Cross-feature integration and regression gate
+Dependencies: LEX-CAT-02, LEX-SCH-05. Status: TODO.
+- Run full scheduler and category tests together with real web user flow: create multiple categories, reorder, add words through filters, review due cards across categories, introduce new cards in priority order, move reviewed words, verify exact previous journal/due dates, switch algorithms and back, pause/resume, undo, export/import clean context, old backup migration, offline reload, and reminders based on actual due dates. Test failure/cancel/duplicate IDs, deletion to fallback, multi-tab conflicts and large synthetic decks. Categories must not trigger extra network calls or change alert payloads except existing actual schedule changes from legitimate review or algorithm switch.
+Acceptance: all previous FSRS regression fixtures still pass; deterministic queue and cross-category behavior tested for FSRS-7, SM-2 and Leitner, including category-only operations with unchanged reviewTimes. No test claim without evidence; native and closed-PWA checks only verified on actual supported environments. Keep existing main UX, no code for HLR, no publication.
+
 ## 5. Engineering and release quality gate
 
 - Strict TypeScript; no new any/casts to bypass validated unions; small modules and descriptive names; no duplicated schedule calculations in React; no unnecessary dependencies or framework rewrites; maintain existing naming/style where appropriate.
@@ -125,6 +173,9 @@ Acceptance: all required tests pass or explicit blocker recorded (no false compl
 | LEX-SCH-03 | 01 | TODO |
 | LEX-SCH-04 | 01, 02, 03 | TODO |
 | LEX-SCH-05 | 04 | TODO |
+| LEX-CAT-01 | LEX-SCH-01, LEX-SCH-04 | TODO |
+| LEX-CAT-02 | LEX-CAT-01, LEX-SCH-02, LEX-SCH-03 | TODO |
+| LEX-CAT-03 | LEX-CAT-02, LEX-SCH-05 | TODO |
 
 Use TODO / IN PROGRESS / BLOCKED / VERIFIED. A test skipped due to missing native SDK/device is a clearly identified release limitation, not a passed native check. Update this ledger after each task with a concise verification record:
 
@@ -137,7 +188,8 @@ Use TODO / IN PROGRESS / BLOCKED / VERIFIED. A test skipped due to missing nativ
 
 ## 7. Changelog and future topics
 
-- 1.0 (2026-12-28): repository source reviewed; algorithm selection scoped to FSRS-7 (default), SM-2, Leitner. HLR postponed. No code implemented, no tests executed and no repository mutations.
+- 1.0 (2026-12-28): repository source reviewed; algorithm selection scoped to FSRS-7 (default), SM-2, Leitner. HLR postponed. No code implemented, no tests executed during preparation.
+- 1.1 (2026-12-28): owner approved vocabulary organization separate from memory scheduling. Added category-ready shared queue boundary to SCH-01 and three independent category tasks. New-card priority may flow across categories within one global budget; due reviews, history, card identity and schedules remain independent. Documentation-only change; no app implementation or runtime tests performed.
 - Future HLR: separately approve model-training/validation plan, permission and privacy requirements, dataset/weight license/provenance, cold-start and English/Persian calibration before adding a real scheduler. Research: https://aclanthology.org/P16-1174/ and https://github.com/duolingo/halflife-regression (MIT code). Never put an unvalidated placeholder into Settings.
 
 When the owner introduces a new feature, add a new documented section, clear requirements, dependencies, stable task IDs, acceptance criteria and a changelog entry. Retain prior requirements and VERIFIED evidence; do not replace the entire handoff with a new unrelated prompt. If a new decision supersedes an old one, state what changed and why.
