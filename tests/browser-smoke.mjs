@@ -42,6 +42,17 @@ try{
  await page.getByRole('button',{name:'واژه‌های من'}).click();await page.locator('#search').fill('notebook');await page.getByRole('button',{name:/Notebook/}).waitFor();
  // Backup export and import intentionally run while completely offline.
  await page.getByRole('button',{name:'تنظیمات'}).click();
+ await page.evaluate(()=>{
+  speechSynthesis.getVoices=()=>[];
+  speechSynthesis.speak=u=>{window.spoken=[u.text,u.lang]};
+  Notification.requestPermission=async()=> 'granted';
+  ServiceWorkerRegistration.prototype.showNotification=async function(title,options){window.alertTest=[title,options.silent]};
+ });
+ await page.getByRole('button',{name:'پخش تلفظ'}).click();
+ assert.deepEqual(await page.evaluate(()=>window.spoken),['Hello','en-US']);
+ await page.getByRole('button',{name:'آزمایش اعلان'}).click();
+ await page.waitForFunction(()=>window.alertTest);
+ assert.deepEqual(await page.evaluate(()=>window.alertTest),['Lexora',false]);
  await page.locator('.backup-pane summary').click();
  const dlPromise=page.waitForEvent('download');await page.getByRole('button',{name:'خروجی فایل JSON'}).click();
  const download=await dlPromise;assert.equal(download.suggestedFilename(),'lexora-backup.json');

@@ -14,5 +14,5 @@ export async function parseBackup(text:string,current:LocalData):Promise<LocalDa
  let next:LocalData;try{next=await validateLocal(wrapper.data)}catch{throw new Error('محتوا یا سابقه تمرین فایل پشتیبان معتبر نیست.')}
  // Reminder authorization and recurring schedule are local to the destination device.
  return {...next,library:{...next.library,settings:{...next.library.settings,
-  reminderEnabled:current.library.settings.reminderEnabled,reminderTime:current.library.settings.reminderTime}}};
+  reviewAlerts:current.library.settings.reviewAlerts,reminderEnabled:current.library.settings.reminderEnabled,reminderTime:current.library.settings.reminderTime}}};
 }

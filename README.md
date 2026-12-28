@@ -1,6 +1,6 @@
-# Lexora — offline vocabulary app (frontend only)
+# Lexora — offline vocabulary app with optional Web Push
 
-React + TypeScript + Vite, the real FSRS-7 scheduler (`ts-fsrs@6.0.1`), transactional IndexedDB, local JSON file backup, PWA and Capacitor Android/iOS. The Persian RTL V3 design has two tabs, quick add/edit sheet, and one focused review screen. There is **no account, server, database service, API URL, or sign-in**. All study data and scheduling run on the device. Initial data is empty; optionally add three sample words to try it.
+React + TypeScript + Vite, the real FSRS-7 scheduler (`ts-fsrs@6.0.1`), transactional IndexedDB, local JSON file backup, PWA and Capacitor Android/iOS. The Persian RTL V3 design has two tabs, quick add/edit sheet, and one focused review screen. The optional push service stores subscription details and up to 48 upcoming review times per device.. All study data and scheduling run on the device. Initial data is empty; optionally add three sample words to try it.
 
 ## Web development and build
 
@@ -32,7 +32,7 @@ Both platform source projects have been scaffolded and synced with Capacitor 9.2
 - Android template: min SDK 26, compile/target SDK 37, Gradle wrapper 9.8.2. Install compatible Android Studio/JDK/Android SDK. Current app ID is `ir.lexora.app`; confirm final package ID before public release. Build release in Android Studio and protect signing keys. No backend URL, network permission flow or external site loading required. Android app backup is disabled, cleartext traffic disabled and exact-alarm permission removed. OS/device-transfer behavior can vary.
 - iOS template: iOS 16.0 minimum, Swift Package Manager. On macOS with a compatible Xcode, configure development team and signing. Filesystem plugin's required-reason FileTimestamp privacy manifest (`C617.1`) is included as a target resource; verify final generated manifest and App Store declarations before any release.
 - Build with `npm run build`, sync `npx cap sync android` / `npx cap sync ios`, open IDE via `npx cap open android` / `npx cap open ios`. The convenience scripts `npm run android` and `npm run ios` combine those steps. If regenerating platform directories, `npx cap add android` / `npx cap add ios --packagemanager SPM` create source scaffolds.
-- Daily reminders use explicit user opt-in and inexact native local notifications, with no background server. Browser version does not claim delivery while closed. Actual delivery depends on operating system permissions and battery policies.
+- Daily reminders use explicit user opt-in and inexact native local notifications, with no background server. Closed PWA alerts require compose.push.yaml and HTTPS (see QUICKSTART.fa.md). Actual delivery depends on operating system permissions and battery policies.
 - Test on devices: word edit keyboard, review/undo/resume, exact due schedule, offline persistence, JSON import/export/share, notification permission and actual reminder delivery, local speech, insets and signing. No APK/AAB or IPA produced here.
 
 ## Main files
@@ -45,7 +45,7 @@ Both platform source projects have been scaffolded and synced with Capacitor 9.2
 - `src/App.tsx`: V3 UX; two grades Again/Good default, optional Hard/Easy; exact due time labels from engine preview.
 - `src/reminders.ts`: opt-in native local daily reminders; no automatic permission prompts and no web scheduling claim.
 
-The engine persists seeds/full events/config, and reconstructs FSRS card state on each change. Each recognition, production, listening and curated cloze card has its own schedule. Cards rather than words are the daily new quota unit. Recognition comes first; other modes unlock after successful recognition and spacing. Again schedules a real short-term step, not an instant fake retry. Speech uses only locally installed English voices where the device exposes them (localService); absent voice yields a clear message, not a remote call. Cloze answers are curated, not generated. Current UI self-assesses recall; it does not claim independently verified proficiency.
+The engine persists seeds/full events/config, and reconstructs FSRS card state on each change. Each recognition, production, listening and curated cloze card has its own schedule. Cards rather than words are the daily new quota unit. Recognition comes first; other modes unlock after successful recognition and spacing. Again schedules a real short-term step, not an instant fake retry. Android uses native TextToSpeech. Browser speech prefers local English and can use online voices. Cloze answers are curated, not generated. Current UI self-assesses recall; it does not claim independently verified proficiency.
 
 ## Tests
 

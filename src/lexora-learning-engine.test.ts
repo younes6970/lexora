@@ -63,6 +63,8 @@ test('preview exact timestamps; scheduler returns separate immutable state', asy
 test('again books an initial short step and does not unlock siblings', async () => {
   const engine = await createLearningEngine({ secondaryUnlockMinutes: 0 });
   const a = engine.append(engine.replay(seeds), review(recognition.id, T0, 'again'));
+  assert.deepEqual(engine.buildQueue(a, t(0.5)).reviewTimes,[Date.parse(t(1))]);
+  assert.deepEqual(engine.buildQueue(a, t(1)).reviewTimes,[]);
   assert.equal(engine.buildQueue(a, t(0.5)).items.length, 0);
   assert.equal(engine.buildQueue(a, t(1)).items[0]!.source, 'due');
   assert.equal(engine.buildQueue(a, t(180)).items[0]!.card.seed.id, recognition.id);

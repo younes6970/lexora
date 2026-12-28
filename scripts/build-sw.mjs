@@ -12,3 +12,4 @@ self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method
 if(r.mode==='navigate'){e.respondWith(caches.open(CACHE).then(c=>c.match('/index.html')).then(v=>v||fetch(r)));return}
 if(URLS.includes(u.pathname))e.respondWith(caches.open(CACHE).then(c=>c.match(u.pathname)).then(v=>v||fetch(r)));});
 `);
+await writeFile('dist/sw.js',await readFile('scripts/alerts-sw.js'),{flag:'a'});

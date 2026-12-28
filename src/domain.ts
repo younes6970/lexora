@@ -1,7 +1,7 @@
 import {createCardSeeds,createLearningEngine,getPrompt,DEFAULT_POLICY,ENGINE_VERSION,SCHEDULER_VERSION,
  type Word,type CardSeed,type LearningEvent,type LearningPolicy,type LearningSnapshot,type ReviewEvent,type GradeName,type LearningEngine} from './lexora-learning-engine.ts';
 export type {Word,GradeName};
-export type Settings={advancedGrades:boolean;reminderEnabled:boolean;reminderTime:string};
+export type Settings={reviewAlerts?:boolean;advancedGrades:boolean;reminderEnabled:boolean;reminderTime:string};
 export type Journal={engineVersion:typeof ENGINE_VERSION;schedulerVersion:typeof SCHEDULER_VERSION;policy:LearningPolicy;seeds:CardSeed[];events:LearningEvent[]};
 export type BackupData={schemaVersion:1;words:Word[];engine:Journal;settings:Settings};
 export type Session={id:string;cardId:string|null;revealed:boolean;startedAt:string;reviewIds:string[];initialCount:number;finished:boolean};
@@ -107,6 +107,7 @@ export async function validateBackup(value:unknown):Promise<BackupData>{
  if(d.schemaVersion!==1||!Array.isArray(d.words)||!d.engine||!Array.isArray(d.engine.seeds)||!Array.isArray(d.engine.events)||!d.settings)throw new Error('Unsupported backup format');
  if(d.words.length>10000||d.engine.seeds.length>40000||d.engine.events.length>300000)throw new Error('Backup exceeds supported size');
  if(d.engine.engineVersion!==ENGINE_VERSION||d.engine.schedulerVersion!==SCHEDULER_VERSION||!d.engine.policy)throw new Error('Unsupported learning engine version');
+ if(d.settings.reviewAlerts!==undefined&&typeof d.settings.reviewAlerts!=='boolean')throw new Error('Invalid alerts');
  if(typeof d.settings.advancedGrades!=='boolean'||typeof d.settings.reminderEnabled!=='boolean'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.settings.reminderTime))throw new Error('Invalid settings');
  const seen=new Set<string>();
  const seedMap=new Map<string,CardSeed[]>();

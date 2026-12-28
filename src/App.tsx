@@ -1,10 +1,11 @@
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'react';
-import {Capacitor} from '@capacitor/core';
+import {Capacitor,registerPlugin} from '@capacitor/core';
 import {App as NativeApp} from '@capacitor/app';
 import {createLearningEngine,getPrompt,normalizeAnswer,type LearningEngine,type GradeName,type Prompt} from './lexora-learning-engine.ts';
 import {type LocalData,type Word,type Settings,nowISO,uid,newLocal,validateLocal,localCount,currentCard,startSession,reveal,grade,undo,endSession,saveWord,deleteWord,testedContentChanged,seedSamples,updateSettings,backupSnapshot} from './domain.ts';
 import {loadLocal,saveLocal,loadBackup,LocalConflict,type RecordData} from './storage.ts';
 import {exportBackup,importBackupFile} from './backup.ts';
+import {prepareAlerts,watchAlerts,testAlert} from './alerts.ts';
 import {scheduleReminder,cancelReminder} from './reminders.ts';
 
 const fa=(n:number)=>new Intl.NumberFormat('fa-IR').format(n);
@@ -50,7 +51,7 @@ function WordEditor({word,onClose,onSave,onDelete,busy}:{word:Word|undefined;onC
  <label htmlFor="ipa">تلفظ (IPA)</label><input id="ipa" dir="ltr" value={ipa} onChange={e=>setIpa(e.target.value)} maxLength={80}/>
  <label htmlFor="enAliases">پاسخ‌های انگلیسی جایگزین (با «،» جدا کن)</label><input id="enAliases" dir="ltr" value={enAliases} onChange={e=>setEnAliases(e.target.value)} maxLength={350}/>
  <label htmlFor="faAliases">معنی‌های جایگزین</label><input id="faAliases" value={faAliases} onChange={e=>setFaAliases(e.target.value)} maxLength={350}/>
- <label className="check-label"><input type="checkbox" checked={listening} onChange={e=>setListening(e.target.checked)}/> تمرین شنیداری با تلفظ دستگاه</label><p className="thin">فقط با صدای انگلیسی آفلاینِ نصب‌شده روی دستگاه کار می‌کند.</p>
+ <label className="check-label"><input type="checkbox" checked={listening} onChange={e=>setListening(e.target.checked)}/> تمرین شنیداری با تلفظ دستگاه</label><p className="thin">صدای محلی اولویت دارد. در نبود آن مرورگر ممکن است واژه را برای تلفظ آنلاین ارسال کند.</p>
  <label htmlFor="cloze">تمرین جای خالی</label><input id="cloze" dir="ltr" placeholder="I want to ___ my English." value={cloze} onChange={e=>setCloze(e.target.value)} maxLength={300}/>
  <label htmlFor="clozeAnswers">پاسخ جای خالی</label><input id="clozeAnswers" dir="ltr" placeholder="improve" value={clozeAnswers} onChange={e=>setClozeAnswers(e.target.value)} maxLength={300}/>
  </details>
@@ -82,7 +83,8 @@ function SettingsSheet({data,onClose,onSave,onReplace,onRestore,notify,busy}:{da
  const native=Capacitor.isNativePlatform();
  async function handle(e:FormEvent){e.preventDefault();setError('');setSaving(true);
  const changed=native&&(prefs.reminderEnabled!==data.library.settings.reminderEnabled||(prefs.reminderEnabled&&prefs.reminderTime!==data.library.settings.reminderTime));
- try{if(changed){if(prefs.reminderEnabled)await scheduleReminder(prefs.reminderTime);else await cancelReminder()}
+ try{if(prefs.reviewAlerts)await prepareAlerts();
+ if(changed){if(prefs.reminderEnabled)await scheduleReminder(prefs.reminderTime);else await cancelReminder()}
   await onSave({...prefs,reminderEnabled:native&&prefs.reminderEnabled},limit);
  }catch(e){if(changed){try{if(data.library.settings.reminderEnabled)await scheduleReminder(data.library.settings.reminderTime);else await cancelReminder()}catch{setError(message(e)+'؛ وضعیت اعلان را دوباره بررسی کن.');setSaving(false);return}}setError(message(e))}finally{setSaving(false)}}
  return <Sheet title="تنظیمات" onClose={onClose}>
@@ -90,20 +92,35 @@ function SettingsSheet({data,onClose,onSave,onReplace,onRestore,notify,busy}:{da
  <label htmlFor="new-limit">حداکثر کارت جدید در روز</label><input id="new-limit" type="number" min={0} max={100} value={limit} onChange={e=>setLimit(Number(e.target.value))} required/>
  <label className="check-label"><input type="checkbox" checked={prefs.advancedGrades} onChange={e=>setPrefs(v=>({...v,advancedGrades:e.target.checked}))}/> چهار درجه به جای دو گزینه ساده</label>
  <p className="thin">FSRS-7 · هدف یادآوری ۹۰٪. زمان‌بندی برای هر کارت جداگانه است.</p>
- <label className="check-label"><input type="checkbox" checked={native&&prefs.reminderEnabled} disabled={!native} onChange={e=>setPrefs(v=>({...v,reminderEnabled:e.target.checked}))}/> یادآوری روزانه</label>
- {native?<><label htmlFor="reminder-time">ساعت یادآوری</label><input id="reminder-time" type="time" value={prefs.reminderTime} onChange={e=>setPrefs(v=>({...v,reminderTime:e.target.value}))}/></>:<p className="thin">اعلان زمان‌بندی‌شده در نسخه نصب‌شده موبایل در دسترس است.</p>}
+ <label className="check-label"><input type="checkbox" checked={!!prefs.reviewAlerts} onChange={e=>setPrefs({...prefs,reviewAlerts:e.target.checked})}/> اعلان هنگام رسیدن زمان مرور کارت</label>
+ <p className="thin">با ذخیره، اجازهٔ اعلان خواسته می‌شود. برای صدا و نمایش بالای صفحه، اعلان‌ها را در تنظیمات گوشی روی حالت صدادار بگذار.</p>
+ {!native&&<p className="thin">در آیفون از صفحهٔ اصلی اجرا کن. برای دریافت در پس‌زمینه، زمان‌های مرور و اشتراک اعلان به سرور مجهز به Web Push ارسال می‌شود. بدون این سرویس برنامه را باز نگه دار.</p>}
+ <button type="button" className="secondary" onClick={()=>void testAlert().catch(e=>setError(message(e)))}>آزمایش اعلان</button>
+ <div>آزمایش تلفظ انگلیسی <Speak term="Hello" notify={setError}/></div>
+ {native&&<label className="check-label"><input type="checkbox" checked={native&&prefs.reminderEnabled} onChange={e=>setPrefs(v=>({...v,reminderEnabled:e.target.checked}))}/> یادآوری روزانه</label>}
+ {native?<><label htmlFor="reminder-time">ساعت یادآوری</label><input id="reminder-time" type="time" value={prefs.reminderTime} onChange={e=>setPrefs(v=>({...v,reminderTime:e.target.value}))}/></>:null}
  {error&&<p role="alert" className="error">{error}</p>}
  <button className="primary" type="submit" disabled={busy||saving}>ذخیره تنظیمات</button>
  </form>
  <BackupPane data={data} busy={busy||saving} onReplace={onReplace} onRestore={onRestore} notify={notify}/>
  </Sheet>
 }
+const deviceSpeech=registerPlugin<{speak(options:{term:string}):Promise<void>}>('DeviceSpeech');
 function Speak({term,notify}:{term:string;notify:(s:string)=>void}){
- return <button className="listen" aria-label="پخش تلفظ" onClick={e=>{e.stopPropagation();
+ return <button type="button" className="listen" aria-label="پخش تلفظ" onClick={e=>{e.stopPropagation();
+  if(Capacitor.getPlatform()==='android'){void deviceSpeech.speak({term}).catch(()=>notify('موتور گفتار و صدای انگلیسی را در تنظیمات دستگاه نصب کن.'));return}
   if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined'){notify('تلفظ دستگاه در دسترس نیست.');return}
-  try{const voices=speechSynthesis.getVoices();const voice=voices.find(v=>v.localService&&v.lang.toLowerCase()==='en-us')??voices.find(v=>v.localService&&v.lang.toLowerCase().startsWith('en'));
-  if(!voice){notify('صدای انگلیسی آفلاین پیدا نشد؛ از تنظیمات دستگاه صدای انگلیسی نصب کن.');return}
-  const u=new SpeechSynthesisUtterance(term);u.lang=voice.lang;u.voice=voice;u.onerror=()=>notify('صدای انگلیسی در این دستگاه در دسترس نیست.');speechSynthesis.cancel();speechSynthesis.speak(u)}catch{notify('پخش تلفظ ممکن نیست.')}
+  try{
+   const voices=speechSynthesis.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang));
+   const voice=voices.find(v=>v.localService&&/^en[-_]US$/i.test(v.lang))??voices.find(v=>v.localService)??voices[0];
+   const u=new SpeechSynthesisUtterance(term);
+   u.lang=voice?.lang??'en-US';
+   if(voice)u.voice=voice;
+   u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))notify('پخش نشد. صدای انگلیسی و موتور گفتار دستگاه را بررسی کن.')};
+   speechSynthesis.cancel();
+   if(speechSynthesis.paused)speechSynthesis.resume();
+   speechSynthesis.speak(u);
+  }catch{notify('پخش تلفظ ممکن نیست.')}
  }}><Icon name="speaker"/></button>
 }
 
@@ -136,6 +153,16 @@ export default function App(){
   }finally{lock.current=false;setBusy(false)}
  }
  const stats=useMemo(()=>{if(record&&engine){try{return localCount(engine,record.data,clock)}catch{return null}}return null},[record,engine,clock]);
+ useEffect(()=>{window.speechSynthesis?.getVoices()},[]);
+ const alerts=record?.data.library.settings.reviewAlerts;
+ const times=useMemo(()=>{
+  if(!record||!engine||!alerts)return '';
+  try{return localCount(engine,record.data,nowISO()).q.reviewTimes.join(',')}catch{return undefined}
+ },[record,engine,alerts]);
+ useEffect(()=>{
+  if(times===undefined||alerts===undefined)return;
+  return watchAlerts(alerts,times?times.split(',').map(Number):[],notify,()=>setClock(nowISO()));
+ },[alerts,times,notify]);
  if(fatal)return <div className="app"><header><div className="brand">lexora.</div></header><main><h1>داده‌ها در دسترس نیستند</h1><p role="alert" className="error">{fatal}</p><p>برای جلوگیری از حذف داده‌ها، چیزی جایگزین نشده است.</p><button className="primary" onClick={()=>location.reload()}>تلاش مجدد</button></main></div>;
  if(!record||!engine)return <div className="app"><header><div className="brand">lexora<span>.</span></div></header><main><p role="status">در حال بارگذاری دفترچه…</p></main></div>;
  const data=record.data,session=data.session,q=stats?.q,snap=stats?.s,card=snap&&currentCard(snap,data),word=data.library.words.find(w=>w.id===card?.seed.wordId),prompt:Prompt|undefined=card&&word?getPrompt(word,card.seed):undefined;

@@ -106,6 +106,7 @@ export interface StudyQueue {
   readonly blockedBySiblingCount: number;
   readonly introducedToday: number;
   readonly remainingNewBudget: number;
+  readonly reviewTimes: readonly number[];
   readonly nextDueAt: ISOInstant | null;
 }
 export interface Prompt {
@@ -351,6 +352,7 @@ export async function createLearningEngine(input: Partial<LearningPolicy> = {}) 
     const budget = Math.max(0, policy.newCardsPerDay - introducedToday);
     const due: QueueItem[] = [], fresh: QueueItem[] = [];
     let blockedBySiblingCount = 0;
+    const reviewTimes = new Set<number>();
     let nextDue = Infinity;
     for (const card of snapshot.cards) {
       const f = card.fsrs, seed = card.seed;
@@ -369,6 +371,7 @@ export async function createLearningEngine(input: Partial<LearningPolicy> = {}) 
         eligibleAt = Math.max(eligibleAt, siblingAt);
       }
       if (eligibleAt > timestamp) {
+        if (!isNew) reviewTimes.add(eligibleAt);
         if (!isNew || budget > 0) nextDue = Math.min(nextDue, eligibleAt);
         continue;
       }
@@ -390,6 +393,7 @@ export async function createLearningEngine(input: Partial<LearningPolicy> = {}) 
     }
     return Object.freeze({ items: Object.freeze(selected), dueCount: due.length, newCount: fresh.length,
       blockedBySiblingCount, introducedToday, remainingNewBudget: budget,
+      reviewTimes: Object.freeze([...reviewTimes].sort((a,b)=>a-b).slice(0,48)),
       nextDueAt: Number.isFinite(nextDue) ? iso(new Date(nextDue)) : null });
   }
   function preview(snapshot: LearningSnapshot, cardId: string, now: ISOInstant): Readonly<Record<GradeName, ISOInstant>> {
