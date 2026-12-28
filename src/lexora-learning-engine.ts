@@ -3,20 +3,18 @@
  * FSRS-7 is supplied by ts-fsrs 6.0.1. Do not copy or replace its memory equations.
  * All dates in the application contract are canonical UTC ISO strings.
  */
-import { DefaultScheduler, Rating, State, type DefaultSchedulerCard,
-  type DefaultSchedulerRevlog, type Grade } from 'ts-fsrs';
+import { asDate, iso } from './instant.ts';
+import { createScheduler, type SchedulerState, type ReviewLog, type Scheduler } from './scheduler.ts';
+export { SCHEDULER_VERSION } from './scheduler.ts';
+export type { StoredFSRSCard, StoredReviewLog } from './fsrs.ts';
 
 export const ENGINE_VERSION = '1.0.0' as const;
-export const SCHEDULER_VERSION = 'ts-fsrs@6.0.1/FSRS-7' as const;
 export const KINDS = ['recognition', 'production', 'listening', 'context'] as const;
 export type CardKind = typeof KINDS[number];
 export type ISOInstant = string;
 export type GradeName = 'again' | 'hard' | 'good' | 'easy';
 export type Language = 'en' | 'fa';
 
-const GRADE: Readonly<Record<GradeName, Grade>> = {
-  again: Rating.Again, hard: Rating.Hard, good: Rating.Good, easy: Rating.Easy,
-};
 export interface LearningPolicy {
   readonly timezone: string;
   readonly desiredRetention: number; // model target, not a measured result
@@ -29,9 +27,6 @@ export const DEFAULT_POLICY: Readonly<LearningPolicy> = Object.freeze({
   timezone: 'Asia/Tehran', desiredRetention: 0.9, newCardsPerDay: 10,
   siblingGapMinutes: 20, secondaryUnlockMinutes: 60, maximumIntervalDays: 36500,
 });
-// Deliberate, configurable product choices; not proven universal timings.
-const LEARNING_STEPS = ['1m', '10m'] as const;
-const RELEARNING_STEPS = ['10m'] as const;
 const MINUTE = 60_000;
 
 export interface Word {
@@ -54,18 +49,9 @@ export interface CardSeed {
   readonly kind: CardKind;
   readonly createdAt: ISOInstant;
 }
-type ModelCard = DefaultSchedulerCard<'FSRS-7'>;
-type ModelLog = DefaultSchedulerRevlog<'FSRS-7'>;
-export type StoredFSRSCard = Readonly<Omit<ModelCard, 'dueAt' | 'lastReviewAt'> & {
-  dueAt: ISOInstant; lastReviewAt: ISOInstant | null;
-}>;
-export type StoredReviewLog = Readonly<Omit<ModelLog, 'dueAt' | 'lastReviewAt' | 'reviewTime'> & {
-  dueAt: ISOInstant; lastReviewAt: ISOInstant | null; reviewTime: ISOInstant;
-}>;
-export interface LearningCard {
-  readonly seed: CardSeed;
-  readonly fsrs: StoredFSRSCard;
-}
+export type LearningCard<S extends SchedulerState = SchedulerState> = S & { readonly seed: CardSeed };
+/** Smaller ranks come first; ties retain the default card ordering. */
+export type FreshOrder = ReadonlyMap<string, number>;
 export interface ReviewEvent {
   readonly type: 'review';
   readonly id: string;
@@ -83,24 +69,24 @@ export interface UndoEvent {
   readonly targetReviewId: string;
 }
 export type LearningEvent = ReviewEvent | UndoEvent;
-export interface AppliedReview {
+export interface AppliedReview<L = ReviewLog> {
   readonly event: ReviewEvent;
-  readonly revlog: StoredReviewLog;
+  readonly revlog: L;
 }
-export interface LearningSnapshot {
+export interface LearningSnapshot<S extends SchedulerState = SchedulerState, L = ReviewLog> {
   readonly engineVersion: typeof ENGINE_VERSION;
-  readonly schedulerVersion: typeof SCHEDULER_VERSION;
+  readonly schedulerVersion: Registered['version'];
   readonly policy: Readonly<LearningPolicy>;
-  readonly cards: readonly LearningCard[];
-  readonly activeReviews: readonly AppliedReview[];
+  readonly cards: readonly LearningCard<S>[];
+  readonly activeReviews: readonly AppliedReview<L>[];
   readonly events: readonly LearningEvent[];
 }
-export interface QueueItem {
-  readonly card: LearningCard;
+export interface QueueItem<S extends SchedulerState = SchedulerState> {
+  readonly card: LearningCard<S>;
   readonly source: 'due' | 'new';
 }
-export interface StudyQueue {
-  readonly items: readonly QueueItem[];
+export interface StudyQueue<S extends SchedulerState = SchedulerState> {
+  readonly items: readonly QueueItem<S>[];
   readonly dueCount: number;
   readonly newCount: number;
   readonly blockedBySiblingCount: number;
@@ -132,15 +118,7 @@ function id(value: unknown, name: string): asserts value is string {
   requiredText(value, name);
   if (value.length > 255 || value !== value.trim()) fail(name + ' must be 1..255 trimmed characters');
 }
-function asDate(value: ISOInstant): Date {
-  if (typeof value !== 'string') fail('Expected canonical UTC ISO timestamp');
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime()) || date.toISOString() !== value)
-    fail('Timestamp must be UTC ISO, e.g. 2026-12-28T12:00:00.000Z');
-  return date;
-}
 function ms(value: ISOInstant): number { return asDate(value).getTime(); }
-function iso(date: Date): ISOInstant { return date.toISOString(); }
 function nonnegativeInt(n: number, label: string, max: number): void {
   if (!Number.isInteger(n) || n < 0 || n > max) fail(label + ' must be an integer in [0,' + max + ']');
 }
@@ -162,16 +140,6 @@ function dayKey(at: ISOInstant, timezone: string): string {
     year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(asDate(at));
   return ['year', 'month', 'day'].map(k => parts.find(part => part.type === k)?.value).join('-');
-}
-function storeCard(card: ModelCard): StoredFSRSCard {
-  return Object.freeze({ ...card, dueAt: iso(card.dueAt), lastReviewAt: card.lastReviewAt ? iso(card.lastReviewAt) : null });
-}
-function loadCard(card: StoredFSRSCard): ModelCard {
-  return { ...card, dueAt: asDate(card.dueAt), lastReviewAt: card.lastReviewAt ? asDate(card.lastReviewAt) : null };
-}
-function storeLog(log: ModelLog): StoredReviewLog {
-  return Object.freeze({ ...log, dueAt: iso(log.dueAt), lastReviewAt: log.lastReviewAt ? iso(log.lastReviewAt) : null,
-    reviewTime: iso(log.reviewTime) });
 }
 function validateWord(word: Word): void {
   id(word.id, 'word.id');
@@ -255,7 +223,7 @@ function validateEvent(e: LearningEvent): void {
   id(e.id, 'event.id'); asDate(e.at);
   if (e.type === 'review') {
     requiredText(e.cardId, 'event.cardId');
-    if (!Object.hasOwn(GRADE, e.rating)) fail('Unknown rating');
+    if (!['again','hard','good','easy'].includes(e.rating)) fail('Unknown rating');
     if (!['self', 'checked-correct', 'checked-incorrect'].includes(e.assessment)) fail('Unknown assessment');
     if (e.assessment === 'checked-incorrect' && e.rating !== 'again') fail('Failed recall must be Again, never Hard');
     if (e.assessment === 'checked-correct' && e.rating === 'again') fail('A checked-correct event cannot be Again; self-assess instead if the answer was assisted');
@@ -294,16 +262,30 @@ function journal(events: readonly LearningEvent[]): { events: readonly LearningE
 }
 function cmpId(a: string, b: string): number { return a < b ? -1 : a > b ? 1 : 0; }
 
-/** Create once per learner/deck; use the same policy for replay. */
-export async function createLearningEngine(input: Partial<LearningPolicy> = {}) {
-  const policy = canonicalPolicy(input);
-  const scheduler = await DefaultScheduler({
-    version: 'FSRS-7', desiredRetention: policy.desiredRetention,
-    enableShortTerm: true, learningSteps: [...LEARNING_STEPS], relearningSteps: [...RELEARNING_STEPS],
-    allowModelOverride: false, maximumInterval: policy.maximumIntervalDays, enableFuzz: false,
-  });
+type Registered = Awaited<ReturnType<typeof createScheduler>>;
+type EngineFor<A> = A extends Scheduler<infer S extends SchedulerState, infer L, infer V extends Registered['version']>
+  ? ReturnType<typeof bindScheduler<S, L, V>> : never;
+export type LearningEngine = EngineFor<Extract<Registered, {id: 'fsrs:7'}>>;
 
-  function replay(seeds: readonly CardSeed[], events: readonly LearningEvent[] = []): LearningSnapshot {
+/** Create once per learner/deck; use the same policy for replay. */
+export function createLearningEngine(input?: Partial<LearningPolicy>): Promise<LearningEngine>;
+export function createLearningEngine<Id extends Registered['id']>(
+  input: Partial<LearningPolicy> | undefined, schedulerId: Id,
+): Promise<EngineFor<Extract<Registered, {id: Id}>>>;
+export function createLearningEngine(input: Partial<LearningPolicy>, schedulerId: string): Promise<EngineFor<Registered>>;
+export async function createLearningEngine(input: Partial<LearningPolicy> = {}, schedulerId = 'fsrs:7') {
+  const policy = canonicalPolicy(input);
+  const scheduler = await createScheduler(schedulerId, policy);
+  switch (scheduler.id) {
+    case 'fsrs:7': return bindScheduler(policy, scheduler);
+    case 'sm2:1': return bindScheduler(policy, scheduler);
+  }
+}
+
+function bindScheduler<S extends SchedulerState, L, V extends Registered['version']>(
+  policy: Readonly<LearningPolicy>, scheduler: Scheduler<S, L, V>,
+) {
+  function replay(seeds: readonly CardSeed[], events: readonly LearningEvent[] = []): LearningSnapshot<S, L> {
     const stableSeeds = canonicalSeeds(seeds);
     const log = journal(events);
     const seedsById = new Map(stableSeeds.map(s => [s.id, s]));
@@ -311,26 +293,28 @@ export async function createLearningEngine(input: Partial<LearningPolicy> = {}) 
       const seed = seedsById.get(event.cardId);
       if (!seed || ms(event.at) < ms(seed.createdAt)) fail('Review has unknown/not-yet-created card');
     }
-    const state = new Map<string, LearningCard>(stableSeeds.map(seed => [seed.id, Object.freeze({
-      seed, fsrs: storeCard(scheduler.newCard({ cardId: seed.id, now: asDate(seed.createdAt) })),
+    const state = new Map<string, LearningCard<S>>(stableSeeds.map(seed => [seed.id, Object.freeze({
+      seed, ...scheduler.initial(seed.id, seed.createdAt),
     })]));
-    const active: AppliedReview[] = [];
+    const active: AppliedReview<L>[] = [];
     for (const event of log.active) {
       const current = state.get(event.cardId)!;
-      const result = scheduler.review({ card: loadCard(current.fsrs), grade: GRADE[event.rating], now: asDate(event.at) });
-      state.set(event.cardId, Object.freeze({ seed: current.seed, fsrs: storeCard(result.card) }));
-      active.push(Object.freeze({ event, revlog: storeLog(result.revlog) }));
+      const result = scheduler.review(current, event.rating, event.at);
+      const updated: LearningCard<S> = { seed: current.seed, ...result.state };
+      Object.freeze(updated);
+      state.set(event.cardId, updated);
+      active.push(Object.freeze({ event, revlog: result.revlog }));
     }
     return Object.freeze({
-      engineVersion: ENGINE_VERSION, schedulerVersion: SCHEDULER_VERSION, policy,
+      engineVersion: ENGINE_VERSION, schedulerVersion: scheduler.version, policy,
       cards: Object.freeze([...state.values()]), events: log.events, activeReviews: Object.freeze(active),
     });
   }
-  function assertSnapshot(snapshot: LearningSnapshot): void {
-    if (snapshot.engineVersion !== ENGINE_VERSION || snapshot.schedulerVersion !== SCHEDULER_VERSION ||
+  function assertSnapshot(snapshot: LearningSnapshot<S, L>): void {
+    if (snapshot.engineVersion !== ENGINE_VERSION || snapshot.schedulerVersion !== scheduler.version ||
         JSON.stringify(snapshot.policy) !== JSON.stringify(policy)) fail('Snapshot/model/policy mismatch; rebuild or migrate explicitly');
   }
-  function buildQueue(snapshot: LearningSnapshot, now: ISOInstant, limit = 50): StudyQueue {
+  function buildQueue(snapshot: LearningSnapshot<S, L>, now: ISOInstant, limit = 50, order?: FreshOrder): StudyQueue<S> {
     assertSnapshot(snapshot);
     const timestamp = ms(now);
     nonnegativeInt(limit, 'queue limit', 5000);
@@ -350,14 +334,14 @@ export async function createLearningEngine(input: Partial<LearningPolicy> = {}) 
     const today = dayKey(now, policy.timezone);
     const introducedToday = [...firstReview.values()].filter(at => dayKey(at, policy.timezone) === today).length;
     const budget = Math.max(0, policy.newCardsPerDay - introducedToday);
-    const due: QueueItem[] = [], fresh: QueueItem[] = [];
+    const due: QueueItem<S>[] = [], fresh: QueueItem<S>[] = [];
     let blockedBySiblingCount = 0;
     const reviewTimes = new Set<number>();
     let nextDue = Infinity;
     for (const card of snapshot.cards) {
-      const f = card.fsrs, seed = card.seed;
-      const isNew = f.state === State.New;
-      if (!['new', 'learning', 'review'].includes(f.scheduleStatus)) continue;
+      const f = card.schedule, seed = card.seed;
+      const isNew = f.isNew;
+      if (!['new', 'learning', 'review'].includes(f.phase)) continue;
       let eligibleAt = Math.max(ms(seed.createdAt), ms(f.dueAt));
       if (isNew && seed.kind !== 'recognition') {
         const first = firstSuccess.get(seed.wordId);
@@ -378,11 +362,12 @@ export async function createLearningEngine(input: Partial<LearningPolicy> = {}) 
       if (isNew) fresh.push({ card, source: 'new' });
       else due.push({ card, source: 'due' });
     }
-    const byDue = (a: QueueItem, b: QueueItem) => ms(a.card.fsrs.dueAt) - ms(b.card.fsrs.dueAt)
+    const byDue = (a: QueueItem<S>, b: QueueItem<S>) => ms(a.card.schedule.dueAt) - ms(b.card.schedule.dueAt)
       || KINDS.indexOf(a.card.seed.kind) - KINDS.indexOf(b.card.seed.kind) || cmpId(a.card.seed.id, b.card.seed.id);
-    due.sort((a, b) => Number(a.card.fsrs.scheduleStatus !== 'learning') - Number(b.card.fsrs.scheduleStatus !== 'learning') || byDue(a, b));
-    fresh.sort((a, b) => KINDS.indexOf(a.card.seed.kind) - KINDS.indexOf(b.card.seed.kind) || byDue(a, b));
-    const selected: QueueItem[] = [];
+    due.sort((a, b) => Number(a.card.schedule.phase !== 'learning') - Number(b.card.schedule.phase !== 'learning') || byDue(a, b));
+    const rank = (item: QueueItem<S>) => order?.get(item.card.seed.wordId) ?? 0;
+    fresh.sort((a, b) => rank(a) - rank(b) || KINDS.indexOf(a.card.seed.kind) - KINDS.indexOf(b.card.seed.kind) || byDue(a, b));
+    const selected: QueueItem<S>[] = [];
     const presentedWords = new Set<string>();
     let n = 0;
     for (const item of [...due, ...fresh]) {
@@ -396,17 +381,14 @@ export async function createLearningEngine(input: Partial<LearningPolicy> = {}) 
       reviewTimes: Object.freeze([...reviewTimes].sort((a,b)=>a-b).slice(0,48)),
       nextDueAt: Number.isFinite(nextDue) ? iso(new Date(nextDue)) : null });
   }
-  function preview(snapshot: LearningSnapshot, cardId: string, now: ISOInstant): Readonly<Record<GradeName, ISOInstant>> {
+  function preview(snapshot: LearningSnapshot<S, L>, cardId: string, now: ISOInstant): Readonly<Record<GradeName, ISOInstant>> {
     assertSnapshot(snapshot);
     const card = snapshot.cards.find(c => c.seed.id === cardId);
     if (!card || ms(now) < ms(card.seed.createdAt) ||
-        (card.fsrs.lastReviewAt && ms(now) < ms(card.fsrs.lastReviewAt))) fail('Invalid card or preview time');
-    const byGrade = new Map([...scheduler.preview({ card: loadCard(card.fsrs), now: asDate(now) })]
-      .map(row => [row.grade, iso(row.card.dueAt)]));
-    return Object.freeze({ again: byGrade.get(Rating.Again)!, hard: byGrade.get(Rating.Hard)!,
-      good: byGrade.get(Rating.Good)!, easy: byGrade.get(Rating.Easy)! });
+        (card.schedule.lastReviewAt && ms(now) < ms(card.schedule.lastReviewAt))) fail('Invalid card or preview time');
+    return scheduler.preview(card, now);
   }
-  function append(snapshot: LearningSnapshot, event: LearningEvent): LearningSnapshot {
+  function append(snapshot: LearningSnapshot<S, L>, event: LearningEvent, order?: FreshOrder): LearningSnapshot<S, L> {
     assertSnapshot(snapshot); validateEvent(event);
     const existing = snapshot.events.find(e => e.id === event.id);
     if (existing) {
@@ -416,17 +398,11 @@ export async function createLearningEngine(input: Partial<LearningPolicy> = {}) 
     if (snapshot.events.length && ms(event.at) < ms(snapshot.events.at(-1)!.at)) fail('Event time predates journal');
     if (event.type === 'review') {
       // The due/new queue is authoritative. Recompute after each review; don't reuse an old queue.
-      const queue = buildQueue(snapshot, event.at, 5000);
+      const queue = buildQueue(snapshot, event.at, 5000, order);
       if (!queue.items.some(i => i.card.seed.id === event.cardId)) fail('Card is not currently eligible for normal review');
     }
     return replay(snapshot.cards.map(c => c.seed), [...snapshot.events, event]);
   }
-  function estimatedRecall(card: LearningCard, at: ISOInstant): number | null {
-    if (!card.fsrs.lastReviewAt || card.fsrs.state === State.New) return null;
-    const previous = asDate(card.fsrs.lastReviewAt), now = asDate(at);
-    if (now.getTime() < previous.getTime()) fail('Recall estimate predates review');
-    return scheduler.model.forgettingCurve(loadCard(card.fsrs), scheduler.chrono.difference(previous, now));
-  }
-  return Object.freeze({ policy, replay, buildQueue, preview, append, estimatedRecall });
+  return Object.freeze({ policy, schedulerId: scheduler.id, replay, buildQueue, preview, append,
+    estimatedRecall: scheduler.estimatedRecall });
 }
-export type LearningEngine = Awaited<ReturnType<typeof createLearningEngine>>;

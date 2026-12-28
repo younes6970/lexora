@@ -15,7 +15,7 @@ export function snapshot(engine:LearningEngine,d:LocalData){return engine.replay
 export function currentCard(s:LearningSnapshot,d:LocalData){return s.cards.find(c=>c.seed.id===d.session?.cardId)}
 export function currentQueue(engine:LearningEngine,d:LocalData,at=nowISO()){return engine.buildQueue(snapshot(engine,d),at)}
 function withEvents(d:LocalData,s:LearningSnapshot):LocalData{return {...d,library:{...d.library,engine:{...d.library.engine,events:[...s.events]}}}}
-function nextSession(engine:LearningEngine,d:LocalData,s:LearningSnapshot,at:string,session:Session):Session{
+function nextSession(engine:LearningEngine,d:LocalData,s:ReturnType<LearningEngine['replay']>,at:string,session:Session):Session{
  const next=engine.buildQueue(s,at).items[0]?.card.seed.id??null;
  return {...session,cardId:next,revealed:false,finished:!next};
 }
@@ -97,7 +97,7 @@ export function localCount(engine:LearningEngine,d:LocalData,at=nowISO()){
  const s=snapshot(engine,d),q=engine.buildQueue(s,at);
  const date=new Intl.DateTimeFormat('en-CA',{timeZone:d.library.engine.policy.timezone,year:'numeric',month:'2-digit',day:'2-digit'});
  const day=date.format(new Date(at)), reviewed=new Set(s.activeReviews.filter(r=>date.format(new Date(r.event.at))===day).map(r=>r.event.cardId)).size;
- const learned=new Set(s.cards.filter(c=>c.fsrs.scheduleStatus==='review').map(c=>c.seed.wordId)).size;
+ const learned=new Set(s.cards.filter(c=>c.schedule.phase==='review').map(c=>c.seed.wordId)).size;
  return {s,q,reviewed,learned};
 }
 /** Validate untrusted library JSON, rebuilding real engine states before replacement. */

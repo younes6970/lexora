@@ -159,3 +159,39 @@ test('new seed may be added later without changing existing review history', asy
   assert.equal(engine.buildQueue(b, t(119)).items.some(i => i.card.seed.wordId === 'new'), false);
   assert.equal(engine.buildQueue(b, t(120)).items.some(i => i.card.seed.wordId === 'new'), true);
 });
+
+test('explicit FSRS identity preserves v1 replay and rejects unsupported versions', async () => {
+  const engine = await createLearningEngine({}, 'fsrs:7');
+  assert.equal(engine.schedulerId, 'fsrs:7');
+  const events = [review(recognition.id, T0, 'good')];
+  const state = engine.replay(seeds, events);
+  assert.deepEqual(state, (await createLearningEngine()).replay(seeds, events));
+  assert.deepEqual(state.cards[0]!.schedule, {
+    dueAt: t(10), lastReviewAt: T0, isNew: false, phase: 'learning',
+  });
+  assert.ok(Object.isFrozen(state.cards[0]!.schedule));
+  for (const id of ['fsrs:8', 'unknown:1', '']) {
+    await assert.rejects(createLearningEngine({}, id), /Unsupported scheduler ID\/version/);
+  }
+});
+
+test('fresh word priority applies before quota and never overrides due or sibling rules', async () => {
+  const engine = await createLearningEngine({ newCardsPerDay: 2 });
+  const a = createCardSeeds({ ...word, id: 'a' }, T0);
+  const z = createCardSeeds({ ...word, id: 'z' }, T0);
+  const initial = engine.replay([...seeds, ...a, ...z]);
+  const after = engine.append(initial, review(recognition.id, T0, 'again'));
+  const order = new Map([['z', -1]]);
+  const normal = engine.buildQueue(after, t(1));
+  assert.deepEqual(engine.buildQueue(after, t(1), 50, new Map()), normal);
+  assert.deepEqual(normal.items.map(i => i.card.seed.id), [recognition.id, a[0]!.id]);
+  const ranked = engine.buildQueue(after, t(1), 50, order);
+  assert.deepEqual(ranked.items.map(i => i.card.seed.id), [recognition.id, z[0]!.id]);
+  assert.deepEqual(engine.buildQueue(after, t(0.5), 50, order).reviewTimes, [Date.parse(t(1))]);
+  const event = review(z[0]!.id, t(1), 'good', 'r2');
+  assert.throws(() => engine.append(after, event), /not currently eligible/);
+  assert.throws(() => engine.append(after, { ...event, cardId: z[1]!.id }, order), /not currently eligible/);
+  const next = engine.append(after, event, order);
+  assert.equal(engine.buildQueue(next, t(1), 50, order).remainingNewBudget, 0);
+  assert.deepEqual(next, engine.replay([...seeds, ...a, ...z], next.events));
+});
