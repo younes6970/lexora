@@ -265,10 +265,19 @@ function cmpId(a: string, b: string): number { return a < b ? -1 : a > b ? 1 : 0
 type Registered = Awaited<ReturnType<typeof createScheduler>>;
 type EngineFor<A> = A extends Scheduler<infer S extends SchedulerState, infer L, infer V extends Registered['version']>
   ? ReturnType<typeof bindScheduler<S, L, V>> : never;
-export type LearningEngine = EngineFor<Extract<Registered, {id: 'fsrs:7'}>>;
+export type SchedulerId = Registered['id'];
+// The app chooses a method at runtime. Each operation verifies snapshot version and policy.
+export interface LearningEngine {
+  readonly schedulerId: SchedulerId;
+  readonly policy: Readonly<LearningPolicy>;
+  replay(seeds: readonly CardSeed[], events?: readonly LearningEvent[]): LearningSnapshot;
+  buildQueue(snapshot: LearningSnapshot, now: ISOInstant, limit?: number, order?: FreshOrder): StudyQueue;
+  append(snapshot: LearningSnapshot, event: LearningEvent, order?: FreshOrder): LearningSnapshot;
+  preview(snapshot: LearningSnapshot, id: string, now: ISOInstant): Readonly<Record<GradeName, ISOInstant>>;
+}
 
 /** Create once per learner/deck; use the same policy for replay. */
-export function createLearningEngine(input?: Partial<LearningPolicy>): Promise<LearningEngine>;
+export function createLearningEngine(input?: Partial<LearningPolicy>): Promise<EngineFor<Extract<Registered, {id: 'fsrs:7'}>>>;
 export function createLearningEngine<Id extends Registered['id']>(
   input: Partial<LearningPolicy> | undefined, schedulerId: Id,
 ): Promise<EngineFor<Extract<Registered, {id: Id}>>>;
@@ -278,6 +287,7 @@ export async function createLearningEngine(input: Partial<LearningPolicy> = {}, 
   const scheduler = await createScheduler(schedulerId, policy);
   switch (scheduler.id) {
     case 'fsrs:7': return bindScheduler(policy, scheduler);
+    case 'leitner:1': return bindScheduler(policy, scheduler);
     case 'sm2:1': return bindScheduler(policy, scheduler);
   }
 }
@@ -397,6 +407,8 @@ function bindScheduler<S extends SchedulerState, L, V extends Registered['versio
     }
     if (snapshot.events.length && ms(event.at) < ms(snapshot.events.at(-1)!.at)) fail('Event time predates journal');
     if (event.type === 'review') {
+      if (scheduler.liveGrades && !scheduler.liveGrades.includes(event.rating))
+        fail('Unsupported live grade for ' + scheduler.id);
       // The due/new queue is authoritative. Recompute after each review; don't reuse an old queue.
       const queue = buildQueue(snapshot, event.at, 5000, order);
       if (!queue.items.some(i => i.card.seed.id === event.cardId)) fail('Card is not currently eligible for normal review');

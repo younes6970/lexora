@@ -1,0 +1,130 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+
+const browser=await chromium.launch({executablePath:process.env.LEXORA_BROWSER_PATH});
+const url=process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175';
+const now=Date.parse('2026-03-07T12:00:00.000Z'),day=86400000;
+const mobile={viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'fa-IR'};
+const errors=[];
+async function setup(){
+ const page=await browser.newPage(mobile);
+ page.setDefaultTimeout(6000);
+ page.on('pageerror',err=>errors.push(err.message));
+ await page.clock.setFixedTime(now);
+ await page.addInitScript(()=>{
+  window.jobs=[];
+  window.Notification=class {static permission='granted';static async requestPermission(){return 'granted'}};
+  const subscription={endpoint:'https://example.invalid/mock',unsubscribe:async()=>true};
+  navigator.serviceWorker.getRegistration=async()=>({active:true,pushManager:{getSubscription:async()=>subscription}});
+  const original=window.fetch;
+  window.fetch=async(input,init)=>{
+   if(input!=='/push/schedule')return original(input,init);
+   window.jobs.push(JSON.parse(init.body));
+   return new Response(null,{status:window.unavailable?503:204});
+  };
+ });
+ await page.goto(url);
+ await page.getByRole('button',{name:'تنظیمات'}).waitFor();
+ return page;
+}
+const click=(p,name)=>p.getByRole('button',{name,exact:true}).click();
+const open=p=>click(p,'تنظیمات');
+const pause=p=>click(p,'توقف و ادامه بعداً');
+async function select(p,id){
+ await open(p);
+ await p.locator('input[value="'+id+'"]').check();
+ p.once('dialog',d=>d.accept());
+ await click(p,'ذخیره تنظیمات');
+ await p.locator('dialog').waitFor({state:'hidden'});
+}
+async function schedule(p,times){
+ await p.waitForFunction(expected=>JSON.stringify(window.jobs.at(-1)?.times)===JSON.stringify(expected),times);
+ const jobs=await p.evaluate(()=>window.jobs);
+ for(const job of jobs)assert.deepEqual(Object.keys(job).sort(),['subscription','times']);
+}
+async function answer(p,label){
+ await click(p,'شروع مرور');
+ await click(p,'نمایش پاسخ');
+ const good=p.locator('[data-grade=good]');
+ assert.match(await good.locator('small').innerText(),label);
+ const term=await p.locator('.term').innerText();
+ await good.click();
+ await p.waitForFunction(old=>document.querySelector('.term')?.innerText!==old,term);
+}
+async function download(p){
+ await open(p);
+ await p.locator('.backup-pane summary').click();
+ const got=p.waitForEvent('download');
+ await click(p,'خروجی فایل JSON');
+ const json=JSON.parse(await readFile(await (await got).path(),'utf8'));
+ await click(p,'بستن');
+ return json;
+}
+try{
+ const p=await setup();
+ await click(p,'شروع با ۳ واژه نمونه');
+ await open(p);
+ await p.getByLabel('اعلان هنگام رسیدن زمان مرور کارت').check();
+ await click(p,'ذخیره تنظیمات');
+ await schedule(p,[]);
+ await answer(p,/۱۰ دقیقه/);
+ await schedule(p,[now+600000]);
+ await click(p,'واگرد');
+ await schedule(p,[]);
+ await p.locator('[data-grade=good]').click();
+ await schedule(p,[now+600000]);
+ await pause(p);
+ await p.evaluate(()=>{window.unavailable=true});
+ await select(p,'sm2:1');
+ await schedule(p,[now+day]);
+ await p.getByText(/زمان‌های جدید روی سرور/).waitFor();
+ if(!process.argv.includes('--focused')){
+  await p.clock.setFixedTime(now+30000);
+  await answer(p,/۱ روز/);
+  await schedule(p,[now+day,now+30000+day]);
+  await click(p,'واگرد');
+  await schedule(p,[now+day]);
+  await pause(p);
+ }
+ await p.context().setOffline(true);
+ await p.waitForFunction(()=>!navigator.onLine);
+ const count=await p.evaluate(()=>window.jobs.length);
+ await select(p,'leitner:1');
+ await p.clock.setFixedTime(now+60000);
+ await answer(p,/۳ روز/);
+ await pause(p);
+ assert.equal(await p.evaluate(()=>window.jobs.length),count);
+ await p.evaluate(()=>{window.unavailable=false});
+ await p.context().setOffline(false);
+ await schedule(p,[now+3*day,now+60000+3*day]);
+ await select(p,'fsrs:7');
+ await schedule(p,[now+600000,now+660000]);
+ console.log('Mocked push, grade, undo, switch, 503, offline grading and reconnect passed');
+ if(!process.argv.includes('--focused')){
+  await select(p,'leitner:1');
+  const saved=await download(p);
+  assert.equal(saved.data.library.engine.schedulerId,'leitner:1');
+  const clean=await setup();
+  await clean.clock.setFixedTime(now+60000);
+  await open(clean);
+  await clean.locator('.backup-pane summary').click();
+  const upload=data=>clean.locator('input[type=file]').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+  clean.once('dialog',d=>d.accept());
+  await upload(saved);
+  await clean.getByText('نسخه پشتیبان بازیابی شد.').waitFor();
+  await clean.locator('.backup-pane summary').click();
+  await upload({...saved,version:999});
+  await clean.getByRole('alert').waitFor();
+  await click(clean,'بستن');
+  assert.deepEqual((await download(clean)).data.library.engine,saved.data.library.engine);
+  await clean.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+  await clean.reload();
+  await clean.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+  await clean.context().setOffline(true);
+  await clean.reload();
+  await answer(clean,/۳ روز/);
+  console.log('Clean restore, invalid version and offline reopen passed');
+ }
+ assert.deepEqual(errors,[]);
+}finally{await browser.close()}

@@ -1,6 +1,6 @@
 # Lexora — offline vocabulary app with optional Web Push
 
-React + TypeScript + Vite, the real FSRS-7 scheduler (`ts-fsrs@6.0.1`), transactional IndexedDB, local JSON file backup, PWA and Capacitor Android/iOS. The Persian RTL V3 design has two tabs, quick add/edit sheet, and one focused review screen. The optional push service stores subscription details and up to 48 upcoming review times per device.. All study data and scheduling run on the device. Initial data is empty; optionally add three sample words to try it.
+React + TypeScript + Vite, FSRS-7 (`ts-fsrs@6.0.1`), SM-2 and Leitner, transactional IndexedDB, local JSON file backup, PWA and Capacitor Android/iOS. The Persian RTL V3 design has two tabs, quick add/edit sheet, and one focused review screen. The optional push service stores subscription details and up to 48 upcoming review times per device.. All study data and scheduling run on the device. Initial data is empty; optionally add three sample words to try it.
 
 ## Web development and build
 
@@ -21,7 +21,11 @@ The web build generates a versioned service worker that caches the built app she
 
 ## Backup and migration
 
-From Settings → «پشتیبان‌گیری و انتقال واژه‌ها», export the local JSON file. It contains the complete word list, FSRS seeds and immutable journal, scheduling policy, study session and settings. It is plain JSON, not encrypted. Save it somewhere secure. The web version downloads it; Android/iOS use explicit Filesystem cache export and the native Share sheet when available. Lexora never transmits the file automatically; the user chooses the destination.
+The IndexedDB database and revision format stay unchanged. Local library schema 2 and portable backup version 2 store `library.engine.schedulerId` as `fsrs:7`, `sm2:1` or `leitner:1`. The v1 reader requires the original pinned FSRS version and preserves the session and journal. Migration happens in memory, with v2 written on the next save or export. Older apps cannot read v2 exports. Keep the original file when moving between versions.
+
+Settings → «روش مرور» changes the global method after confirmation. The current session ends and the selected scheduler replays the original events at their recorded times. Leitner uses two grades and retains the advanced preference for other methods.
+
+From Settings → «پشتیبان‌گیری و انتقال واژه‌ها», export the local JSON file. It contains the complete word list, card seeds, selected method and immutable journal, scheduling policy, study session and settings. It is plain JSON, not encrypted. Save it somewhere secure. The web version downloads it; Android/iOS use explicit Filesystem cache export and the native Share sheet when available. Lexora never transmits the file automatically; the user chooses the destination.
 
 Import a file using the native/browser file picker: the application validates the version, word/card relations, journal replay, and data shape, then asks before replacement. Bad or unsupported files cannot replace local data. The previous dataset is retained in IndexedDB and can be restored explicitly. Notification permission/time is destination-device-specific and stays unchanged on backup import. Source weights/model must remain compatible. Older local app records from the prior prototype migrate automatically without data destruction.
 
@@ -37,7 +41,7 @@ Both platform source projects have been scaffolded and synced with Capacitor 9.2
 
 ## Main files
 
-- `src/lexora-learning-engine.ts`: pinned FSRS-7 engine, independent card modes, scheduling, immutable event replay/undo.
+- `src/lexora-learning-engine.ts`: shared review engine, independent card modes, scheduling, immutable event replay/undo.
 - `src/domain.ts`: words/sessions, real schedule calls, confirmation-gated reset for changed tested meanings, validated local restoration.
 - `src/storage.ts`: transactional IndexedDB with local revision conflict protection and previous backup retention.
 - `src/backup-format.ts`: versioned portable JSON serializer/parser and device-specific reminder preservation.
@@ -45,11 +49,11 @@ Both platform source projects have been scaffolded and synced with Capacitor 9.2
 - `src/App.tsx`: V3 UX; two grades Again/Good default, optional Hard/Easy; exact due time labels from engine preview.
 - `src/reminders.ts`: opt-in native local daily reminders; no automatic permission prompts and no web scheduling claim.
 
-The engine persists seeds/full events/config, and reconstructs FSRS card state on each change. Each recognition, production, listening and curated cloze card has its own schedule. Cards rather than words are the daily new quota unit. Recognition comes first; other modes unlock after successful recognition and spacing. Again schedules a real short-term step, not an instant fake retry. Android uses native TextToSpeech. Browser speech prefers local English and can use online voices. Cloze answers are curated, not generated. Current UI self-assesses recall; it does not claim independently verified proficiency.
+The engine persists seeds/full events/config, and reconstructs the selected scheduler’s card state on each change. Each recognition, production, listening and curated cloze card has its own schedule. Cards rather than words are the daily new quota unit. Recognition comes first; other modes unlock after successful recognition and spacing. Again follows the selected scheduler’s delay. Android uses native TextToSpeech. Browser speech prefers local English and can use online voices. Cloze answers are curated, not generated. Current UI self-assesses recall; it does not claim independently verified proficiency.
 
 ## Tests
 
-`npm test`: 23 tests cover actual TS-FSRS scheduling, new/due/sibling policy, session reveal/grade/undo/resume, metadata edits, deletion, JSON backup validation, local record migration and transactional IndexedDB. TypeScript strict check and production build pass.
+`npm test` covers the three schedulers, switching methods, new/due/sibling policy, session reveal/grade/undo/resume, metadata edits, deletion, JSON backup validation, local record migration and transactional IndexedDB.
 
 Browser smoke test (requires an installed compatible Chromium/Playwright browser):
 

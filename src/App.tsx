@@ -1,8 +1,8 @@
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {Capacitor,registerPlugin} from '@capacitor/core';
 import {App as NativeApp} from '@capacitor/app';
-import {createLearningEngine,getPrompt,normalizeAnswer,type LearningEngine,type GradeName,type Prompt} from './lexora-learning-engine.ts';
-import {type LocalData,type Word,type Settings,nowISO,uid,newLocal,validateLocal,localCount,currentCard,startSession,reveal,grade,undo,endSession,saveWord,deleteWord,testedContentChanged,seedSamples,updateSettings,backupSnapshot} from './domain.ts';
+import {type SchedulerId,getPrompt,normalizeAnswer,type LearningEngine,type GradeName,type Prompt} from './lexora-learning-engine.ts';
+import {type LocalData,type Word,type Settings,nowISO,uid,newLocal,validateLocal,localCount,currentCard,startSession,reveal,grade,undo,endSession,saveWord,deleteWord,testedContentChanged,seedSamples,applyPreferences,prepareEngine,withDeviceSettings,backupSnapshot} from './domain.ts';
 import {loadLocal,saveLocal,loadBackup,LocalConflict,type RecordData} from './storage.ts';
 import {exportBackup,importBackupFile} from './backup.ts';
 import {prepareAlerts,watchAlerts,testAlert} from './alerts.ts';
@@ -78,20 +78,40 @@ function BackupPane({data,busy,onReplace,onRestore,notify}:{data:LocalData;busy:
  {error&&<p role="alert" className="error">{error}</p>}
  </details>
 }
-function SettingsSheet({data,onClose,onSave,onReplace,onRestore,notify,busy}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number)=>Promise<void>;onReplace:(data:LocalData)=>Promise<boolean>;onRestore:()=>Promise<void>;notify:(s:string)=>void;busy:boolean}){
+const methods = [
+ {id:'fsrs:7',title:'هوشمند (FSRS-7) — پیشنهادی',hint:'زمان مرور هر کارت را با توجه به سابقهٔ پاسخ‌هایت تنظیم می‌کند.'},
+ {id:'sm2:1',title:'کلاسیک (SM-2)',hint:'هرچه پاسخ آسان‌تر باشد، فاصلهٔ مرورهای بعدی بیشتر می‌شود.'},
+ {id:'leitner:1',title:'جعبه لایتنر (Leitner)',hint:'با پاسخ درست یک جعبه جلو می‌روی و با فراموشی به جعبهٔ اول برمی‌گردی.'},
+] as const;
+function SettingsSheet({data,onClose,onSave,onReplace,onRestore,notify,busy}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId)=>Promise<void>;onReplace:(data:LocalData)=>Promise<boolean>;onRestore:()=>Promise<void>;notify:(s:string)=>void;busy:boolean}){
+ const [method,setMethod]=useState(data.library.engine.schedulerId);
  const [prefs,setPrefs]=useState(data.library.settings),[limit,setLimit]=useState(data.library.engine.policy.newCardsPerDay),[error,setError]=useState(''),[saving,setSaving]=useState(false);
  const native=Capacitor.isNativePlatform();
- async function handle(e:FormEvent){e.preventDefault();setError('');setSaving(true);
+ async function handle(e:FormEvent){e.preventDefault();
+ if(busy||saving)return;
+ if(method!==data.library.engine.schedulerId){
+  const sessionWarning=data.session?' جلسهٔ فعلی پایان می‌یابد و پاسخ‌های ثبت‌شده باقی می‌مانند.':'';
+  if(!window.confirm('زمان مرورهای بعدی دوباره محاسبه می‌شود. واژه‌ها و سابقهٔ مرور حفظ می‌شوند.'+sessionWarning+' روش مرور تغییر کند؟')){
+   setMethod(data.library.engine.schedulerId);return;
+  }
+ }
+ setError('');setSaving(true);
  const changed=native&&(prefs.reminderEnabled!==data.library.settings.reminderEnabled||(prefs.reminderEnabled&&prefs.reminderTime!==data.library.settings.reminderTime));
- try{if(prefs.reviewAlerts)await prepareAlerts();
+ try{if(prefs.reviewAlerts&&!data.library.settings.reviewAlerts)await prepareAlerts();
  if(changed){if(prefs.reminderEnabled)await scheduleReminder(prefs.reminderTime);else await cancelReminder()}
-  await onSave({...prefs,reminderEnabled:native&&prefs.reminderEnabled},limit);
+  await onSave(prefs,limit,method);
  }catch(e){if(changed){try{if(data.library.settings.reminderEnabled)await scheduleReminder(data.library.settings.reminderTime);else await cancelReminder()}catch{setError(message(e)+'؛ وضعیت اعلان را دوباره بررسی کن.');setSaving(false);return}}setError(message(e))}finally{setSaving(false)}}
  return <Sheet title="تنظیمات" onClose={onClose}>
  <form onSubmit={handle}>
+ <fieldset className="methods" disabled={saving||busy}>
+ <legend>روش مرور</legend>
+ {methods.map(({id,title,hint})=><label key={id} className="method">
+ <input type="radio" name="scheduler" value={id} checked={method===id} onChange={()=>setMethod(id)}/>
+ <span><strong>{title}</strong><small>{hint}</small></span></label>)}
+ </fieldset>
  <label htmlFor="new-limit">حداکثر کارت جدید در روز</label><input id="new-limit" type="number" min={0} max={100} value={limit} onChange={e=>setLimit(Number(e.target.value))} required/>
- <label className="check-label"><input type="checkbox" checked={prefs.advancedGrades} onChange={e=>setPrefs(v=>({...v,advancedGrades:e.target.checked}))}/> چهار درجه به جای دو گزینه ساده</label>
- <p className="thin">FSRS-7 · هدف یادآوری ۹۰٪. زمان‌بندی برای هر کارت جداگانه است.</p>
+ {method==='leitner:1'?<p className="thin">لایتنر دو گزینه دارد. تنظیم چهار درجه برای روش‌های دیگر حفظ می‌شود.</p>:
+ <label className="check-label"><input type="checkbox" checked={prefs.advancedGrades} onChange={e=>setPrefs(v=>({...v,advancedGrades:e.target.checked}))}/> چهار درجه به جای دو گزینه ساده</label>}
  <label className="check-label"><input type="checkbox" checked={!!prefs.reviewAlerts} onChange={e=>setPrefs({...prefs,reviewAlerts:e.target.checked})}/> اعلان هنگام رسیدن زمان مرور کارت</label>
  <p className="thin">با ذخیره، اجازهٔ اعلان خواسته می‌شود. برای صدا و نمایش بالای صفحه، اعلان‌ها را در تنظیمات گوشی روی حالت صدادار بگذار.</p>
  {!native&&<p className="thin">در آیفون از صفحهٔ اصلی اجرا کن. برای دریافت در پس‌زمینه، زمان‌های مرور و اشتراک اعلان به سرور مجهز به Web Push ارسال می‌شود. بدون این سرویس برنامه را باز نگه دار.</p>}
@@ -128,7 +148,7 @@ export default function App(){
  const [record,setRecord]=useState<RecordData|null>(null),[engine,setEngine]=useState<LearningEngine|null>(null),[fatal,setFatal]=useState(''),[tab,setTab]=useState<'today'|'words'>('today'),[editor,setEditor]=useState<string|null|undefined>(undefined),[settings,setSettings]=useState(false),[reviewOpen,setReviewOpen]=useState(false),[search,setSearch]=useState(''),[toast,setToast]=useState(''),[busy,setBusy]=useState(false),[clock,setClock]=useState(nowISO);
  const recordRef=useRef<RecordData|null>(null),engineRef=useRef<LearningEngine|null>(null),lock=useRef(false),toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const notify=useCallback((s:string)=>{setToast(s);if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),3600)},[]);
- useEffect(()=>{let mounted=true;void(async()=>{try{const r=await loadLocal(),data=await validateLocal(r.data),eng=await createLearningEngine(data.library.engine.policy);if(!mounted)return;
+ useEffect(()=>{let mounted=true;void(async()=>{try{const r=await loadLocal(),data=await validateLocal(r.data),eng=await prepareEngine(data);if(!mounted)return;
   recordRef.current={...r,data};engineRef.current=eng;setRecord(recordRef.current);setEngine(eng);setClock(nowISO());
  }catch(e){if(mounted)setFatal(message(e))}})();return()=>{mounted=false}},[]);
  useEffect(()=>{const timer=setInterval(()=>setClock(nowISO()),20_000);const refresh=()=>setClock(nowISO());window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}},[]);
@@ -143,8 +163,7 @@ export default function App(){
    const current=recordRef.current,oldEngine=engineRef.current;
    const next=change(current.data,oldEngine);
    if(next===current.data)return true;
-   const eng=JSON.stringify(next.library.engine.policy)===JSON.stringify(oldEngine.policy)?oldEngine:await createLearningEngine(next.library.engine.policy);
-   eng.replay(next.library.engine.seeds,next.library.engine.events);
+   const eng=await prepareEngine(next,oldEngine);
    const saved=await saveLocal(current.revision,next,backup);
    recordRef.current=saved;engineRef.current=eng;setRecord(saved);setEngine(eng);setClock(nowISO());return true;
   }catch(e){
@@ -166,6 +185,7 @@ export default function App(){
  if(fatal)return <div className="app"><header><div className="brand">lexora.</div></header><main><h1>داده‌ها در دسترس نیستند</h1><p role="alert" className="error">{fatal}</p><p>برای جلوگیری از حذف داده‌ها، چیزی جایگزین نشده است.</p><button className="primary" onClick={()=>location.reload()}>تلاش مجدد</button></main></div>;
  if(!record||!engine)return <div className="app"><header><div className="brand">lexora<span>.</span></div></header><main><p role="status">در حال بارگذاری دفترچه…</p></main></div>;
  const data=record.data,session=data.session,q=stats?.q,snap=stats?.s,card=snap&&currentCard(snap,data),word=data.library.words.find(w=>w.id===card?.seed.wordId),prompt:Prompt|undefined=card&&word?getPrompt(word,card.seed):undefined;
+ const advanced=engine.schedulerId!=='leitner:1'&&data.library.settings.advancedGrades;
  const available=q?.items.length??0,reviewed=stats?.reviewed??0;
  const dueCards=new Set(q?.items.map(i=>i.card.seed.wordId)??[]);
  const hasSession=!!session;
@@ -173,7 +193,7 @@ export default function App(){
  const start=async()=>{if(toastTimer.current)clearTimeout(toastTimer.current);setToast('');if(await commit((d,e)=>startSession(e,d)))if(recordRef.current?.data.session){setReviewOpen(true);setTab('today')}};
  const pause=()=>{setReviewOpen(false);setTab('today')};
  const finish=async()=>{if(await commit(d=>endSession(d))){setReviewOpen(false);setTab('today')}};
- const doGrade=async(name:GradeName)=>{if(toastTimer.current)clearTimeout(toastTimer.current);setToast('');await commit((d,e)=>grade(e,d,name))};
+ const doGrade=async(name:GradeName)=>{if(toastTimer.current)clearTimeout(toastTimer.current);setToast('');await commit((d,e)=>{if(d!==data||e!==engine)throw new Error('کارت تغییر کرده است.');return grade(e,d,name)})};
  const doUndo=async()=>{if(await commit((d,e)=>undo(e,d)))notify('آخرین پاسخ بازگردانده شد.')};
  let preview:Readonly<Record<GradeName,string>>|undefined;
  if(card&&snap&&session?.revealed){try{preview=engine.preview(snap,card.seed.id,clock)}catch{}}
@@ -181,7 +201,7 @@ export default function App(){
  const selectedWord=data.library.words.find(w=>w.id===editor);
  const backupReplace=async(next:LocalData)=>commit(()=>next,true);
  const restoreBackup=async()=>{try{const backup=await loadBackup();if(!backup){notify('نسخه محلی قبلی وجود ندارد.');return}if(!window.confirm('نسخه محلی قبلی جایگزین داده فعلی شود؟'))return;
-  const restored=await validateLocal(backup.data);restored.library.settings={...restored.library.settings,reminderEnabled:data.library.settings.reminderEnabled,reminderTime:data.library.settings.reminderTime};if(await commit(()=>restored,true))notify('نسخه محلی قبلی بازگردانده شد.');
+  const restored=withDeviceSettings(await validateLocal(backup.data),data);if(await commit(()=>restored,true))notify('نسخه محلی قبلی بازگردانده شد.');
  }catch(e){notify(message(e))}};
  return <><div className="app">
  <header><button className="icon" aria-label="تنظیمات" onClick={()=>setSettings(true)}><Icon name="settings"/></button><div className="brand">lexora<span>.</span></div></header>
@@ -214,13 +234,16 @@ export default function App(){
  {session!.revealed?<><div className={'meaning '+(prompt.answerLanguage==='en'?'english-answer':'')} dir={prompt.answerLanguage==='en'?'ltr':'rtl'} lang={prompt.answerLanguage}>{prompt.answer}</div>{word!.ipa&&<span className="thin" dir="ltr">{word!.ipa}</span>}<Speak term={word!.english} notify={notify}/>
  {word!.example&&<div className="example" lang="en">{word!.example}</div>}{word!.exampleTranslation&&<div className="thin">{word!.exampleTranslation}</div>}</>:<div className="hint">اول جواب را به یاد بیاور.</div>}
  </div></div></div>
- <div className="review-footer">{session!.revealed?<><p className="label">یادت بود؟</p><div className={'grade-row '+(data.library.settings.advancedGrades?'advanced':'')}>{(data.library.settings.advancedGrades?(['good','again','easy','hard'] as GradeName[]):(['good','again'] as GradeName[])).map(name=><button key={name} className={'grade '+name} data-grade={name} disabled={busy} onClick={()=>void doGrade(name)}>{gradeLabel[name]}<small>{preview?relative(preview[name],clock):'زمان‌بندی هوشمند'}</small></button>)}</div></>:
+ <div className="review-footer">{session!.revealed?<><p className="label">یادت بود؟</p><div className={'grade-row '+(advanced?'advanced':'')}>{(advanced?(['good','again','easy','hard'] as GradeName[]):(['good','again'] as GradeName[])).map(name=><button key={name} className={'grade '+name} data-grade={name} disabled={busy} onClick={()=>void doGrade(name)}>{gradeLabel[name]}<small>{preview?relative(preview[name],clock):'زمان‌بندی هوشمند'}</small></button>)}</div></>:
  <><button className="primary" disabled={busy} onClick={()=>void commit(d=>reveal(d))}>نمایش پاسخ</button><div className="quiet hint-footer">{card.seed.kind==='listening'?'واژه‌ای که شنیدی را به یاد بیاور.':'برای دیدن جواب، کارت را هم می‌توانی لمس کنی.'}</div></>}</div>
  </>}
  </section>}
  {editor!==undefined&&<WordEditor key={editor??'new'} word={selectedWord} busy={busy} onClose={()=>setEditor(undefined)} onSave={async(w,reset)=>{if(await commit(d=>saveWord(d,w,nowISO(),reset))){setEditor(undefined);notify('واژه ذخیره شد ✓')}else throw new Error('ذخیره انجام نشد.')} } onDelete={async id=>{if(await commit(d=>deleteWord(d,id))){setEditor(undefined);notify('واژه حذف شد')}}}/>}
- {settings&&<SettingsSheet data={data} busy={busy} notify={notify} onClose={()=>setSettings(false)} onReplace={backupReplace} onRestore={restoreBackup} onSave={async(prefs,limit)=>{
-  if(await commit(d=>{const next=updateSettings(d,prefs);return {...next,library:{...next.library,engine:{...next.library.engine,policy:{...next.library.engine.policy,newCardsPerDay:limit}}}}})){setSettings(false);notify('تنظیمات ذخیره شد.')}else throw new Error('تنظیمات ذخیره نشد.');
+ {settings&&<SettingsSheet key={record.revision} data={data} busy={busy} notify={notify} onClose={()=>setSettings(false)} onReplace={backupReplace} onRestore={restoreBackup} onSave={async(prefs,limit,method)=>{
+  if(await commit(d=>{
+   if(d!==data)throw new Error('تنظیمات تغییر کرده است.');
+   return applyPreferences(d,prefs,limit,method);
+  })){setSettings(false);notify('تنظیمات ذخیره شد.')}else throw new Error('تنظیمات ذخیره نشد.');
  }}/>}
  {toast&&<div className={'toast '+(reviewOpen?'review-toast':'')} role="status">{toast}</div>}
  </>;

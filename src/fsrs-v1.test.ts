@@ -12,6 +12,8 @@ import {parseBackup,serializeBackup} from './backup-format.ts';
 // The v1 portable payload and IndexedDB record share the exact same LocalData.
 const record={revision:1,data:backup.data};
 const at=backup.exportedAt;
+const {schedulerVersion,...journal}=backup.data.library.engine;
+const migrated={...backup.data,library:{...backup.data.library,schemaVersion:2,engine:{...journal,schedulerId:'fsrs:7'}}};
 
 async function checkReplay(data:LocalData){
  const engine=await createLearningEngine(data.library.engine.policy);
@@ -31,7 +33,7 @@ async function checkReplay(data:LocalData){
 test('v1 local record preserves exact FSRS replay, undo, revealed session and queues',async()=>{
  await saveLocal(0,await validateLocal(structuredClone(record.data)));
  const saved=await loadLocal();
- assert.deepEqual(saved,record);
+ assert.deepEqual(saved,{revision:1,data:migrated});
  await checkReplay(saved.data);
 });
 
@@ -40,7 +42,7 @@ test('v1 portable backup restores the schedule while retaining destination alert
  destination.library.settings.reviewAlerts=false;
  const restored=await parseBackup(JSON.stringify(backup),destination);
  assert.deepEqual(restored.library.settings,{...destination.library.settings,advancedGrades:true});
- assert.deepEqual(JSON.parse(serializeBackup(await validateLocal(record.data),at)),backup);
+ assert.deepEqual(JSON.parse(serializeBackup(await validateLocal(record.data),at)),{...backup,version:2,data:migrated});
  await checkReplay(restored);
 });
 
