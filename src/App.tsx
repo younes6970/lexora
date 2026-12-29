@@ -59,9 +59,10 @@ function WordEditor({categories,initialCategory,word,onClose,onSave,onDelete,bus
  <label htmlFor="example">{t('editor.example')}</label><input id="example" dir="ltr" placeholder={t('editor.examplePlaceholder')} value={example} onChange={e=>setExample(e.target.value)} maxLength={300}/>
  <label htmlFor="translation">{t('editor.translation')}</label><input id="translation" lang="fa" dir="rtl" value={exampleTranslation} onChange={e=>setExampleTranslation(e.target.value)} maxLength={300}/>
  <label htmlFor="ipa">{t('editor.ipa')}</label><input id="ipa" dir="ltr" value={ipa} onChange={e=>setIpa(e.target.value)} maxLength={80}/>
- <label htmlFor="enAliases">{t('editor.englishAlternatives')}</label><input id="enAliases" dir="ltr" value={enAliases} onChange={e=>setEnAliases(e.target.value)} maxLength={350}/>
- <label htmlFor="faAliases">{t('editor.persianAlternatives')}</label><input id="faAliases" lang="fa" dir="rtl" value={faAliases} onChange={e=>setFaAliases(e.target.value)} maxLength={350}/>
- <label className="check-label"><input type="checkbox" checked={listening} onChange={e=>setListening(e.target.checked)}/> {t('editor.listening')}</label><p className="thin">{t('editor.listeningHint')}</p>
+ <label htmlFor="enAliases">{t('editor.englishAlternatives')}</label><input id="enAliases" aria-describedby="editor-alternatives-hint" dir="ltr" value={enAliases} onChange={e=>setEnAliases(e.target.value)} maxLength={350}/>
+ <label htmlFor="faAliases">{t('editor.persianAlternatives')}</label><input id="faAliases" aria-describedby="editor-alternatives-hint" lang="fa" dir="rtl" value={faAliases} onChange={e=>setFaAliases(e.target.value)} maxLength={350}/>
+ <p id="editor-alternatives-hint" className="thin">{t('editor.alternativesHint')}</p>
+ <label className="check-label"><input type="checkbox" aria-describedby="editor-listening-hint" checked={listening} onChange={e=>setListening(e.target.checked)}/> {t('editor.listening')}</label><p id="editor-listening-hint" className="thin">{t('editor.listeningHint')}</p>
  <label htmlFor="cloze">{t('editor.cloze')}</label><input id="cloze" dir="ltr" placeholder={t('editor.clozePlaceholder')} value={cloze} onChange={e=>setCloze(e.target.value)} maxLength={300}/>
  <label htmlFor="clozeAnswers">{t('editor.clozeAnswer')}</label><input id="clozeAnswers" dir="ltr" placeholder={t('editor.clozeAnswerPlaceholder')} value={clozeAnswers} onChange={e=>setClozeAnswers(e.target.value)} maxLength={300}/>
  </details>

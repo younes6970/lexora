@@ -12,7 +12,10 @@ try{
  const hero=page.locator('.hero');
  const firstWord=hero.getByRole('button',{name:'اولین واژه‌ات را اضافه کن',exact:true});
  await firstWord.click();
- await page.locator('#term').waitFor();
+ await page.getByLabel('انگلیسی',{exact:true}).waitFor();
+ assert.equal(await page.locator('#term').getAttribute('placeholder'),'improve');
+ assert.equal(await page.locator('#meaning').getAttribute('placeholder'),'بهتر شدن');
+ assert.equal(await page.locator('details[open]').count(),0);
  await page.getByRole('button',{name:'بستن'}).click();
  await firstWord.waitFor();
  assert.equal(await page.locator('main [role=progressbar]').count(),0);
@@ -111,9 +114,18 @@ try{
   await p.goto(url);await click('اولین واژه‌ات را اضافه کن');
   await p.locator('#term').fill('Window');await p.locator('#meaning').fill('پنجره');
   await p.getByText('جزئیات اختیاری',{exact:true}).click();
-  await p.getByLabel('تمرین شنیداری با تلفظ دستگاه').check();
+  await p.getByLabel('تمرین شنیداری',{exact:true}).check();
+  await p.getByText('پاسخ‌ها را با «،» جدا کن.',{exact:true}).waitFor();
+  assert.equal(await p.getByText('پاسخ‌ها را با «،» جدا کن.',{exact:true}).count(),1);
+  assert.equal(await p.getByLabel('پاسخ‌های دیگر (انگلیسی)').getAttribute('aria-describedby'),'editor-alternatives-hint');
+  assert.equal(await p.getByLabel('معنی‌های دیگر (فارسی)').getAttribute('aria-describedby'),'editor-alternatives-hint');
+  await p.getByLabel('پاسخ‌های دیگر (انگلیسی)').fill('opening، casement');
+  await p.getByLabel('معنی‌های دیگر (فارسی)').fill('دریچه، روزنه');
+  assert.match(await p.locator('#editor-listening-hint').innerText(),/ارسال کند/);
   await p.locator('#example').fill('Open the window.');
-  await p.locator('#cloze').fill('Open the ___.');await p.locator('#clozeAnswers').fill('window');
+  await p.getByLabel('جمله با جای خالی').fill('Open the ___.');
+  await click('ذخیره واژه');await p.getByRole('alert').filter({hasText:'برای تمرین جای خالی، جمله و پاسخ هر دو ضروری هستند.'}).waitFor();
+  await p.locator('#clozeAnswers').fill('window');
   await click('ذخیره واژه');
   await click('تنظیمات');await p.locator('#new-limit').fill('1');await p.locator('input[value="sm2:1"]').check();
   p.once('dialog',d=>d.accept());await click('ذخیره تنظیمات');
@@ -155,6 +167,19 @@ try{
    assert.ok(await p.locator('.review').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).direction==='rtl'));
    await p.locator('[data-grade=good]').click();await click('بازگشت به امروز');await p.locator('.review').waitFor({state:'hidden'});
   }
+  // Dismissing an explicit aliases-reset warning must leave the saved word untouched.
+  await click('واژه‌های من');await p.locator('.word-row').filter({hasText:'Window'}).click();
+  await p.getByText('جزئیات اختیاری',{exact:true}).click();
+  assert.equal(await p.locator('#enAliases').inputValue(),'opening، casement');
+  assert.equal(await p.locator('#faAliases').inputValue(),'دریچه، روزنه');
+  await p.locator('#enAliases').fill('opening');
+  const resetDialog=p.waitForEvent('dialog');
+  const save=p.getByRole('button',{name:'ذخیره واژه',exact:true}).click();
+  const dialog=await resetDialog;assert.match(dialog.message(),/پاسخ‌های جایگزین، سابقه تمرین این واژه را بازنشانی/);await dialog.dismiss();await save;
+  await click('بستن');await p.locator('.word-row').filter({hasText:'Window'}).click();
+  await p.getByText('جزئیات اختیاری',{exact:true}).click();
+  assert.equal(await p.locator('#enAliases').inputValue(),'opening، casement');
+  await click('بستن');
  }finally{await rest.close()}
  assert.deepEqual(errors,[]);
  console.log('Mobile Chromium smoke passed: all four card modes, simplified review and finish, RTL bounds, hidden answer, actual grade intervals, resume, undo, local vocabulary, offline reopen and backup recovery. No page errors.');
