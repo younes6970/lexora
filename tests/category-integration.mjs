@@ -75,7 +75,7 @@ try{
  await click('نمایش پاسخ');
  await p.locator('[data-grade=good]').click();
  await p.locator('.term').filter({hasText:'Cloud'}).waitFor();
- await click('واگرد');
+ await click('لغو پاسخ');
  await p.locator('.meaning').waitFor();
  assert.equal(await p.locator('.term').innerText(),'Leaf');
  await click('توقف و ادامه بعداً');

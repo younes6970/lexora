@@ -59,6 +59,7 @@ try{
    await click('نمایش پاسخ');
    await page.locator('[data-grade=good]').waitFor();
    assert.equal(await page.locator('[data-grade]').count(),count);
+   if(count===4)assert.match(await page.locator('[data-grade=easy]').innerText(),/^آسان بود/);
    if(id!=='fsrs:7')assert.match(await page.locator('[data-grade=good] small').innerText(),id==='sm2:1'?/۱ روز/:/۳ روز/);
    await pause();
   }

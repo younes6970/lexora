@@ -70,7 +70,7 @@ try{
  await schedule(p,[]);
  await answer(p,/۱۰ دقیقه/);
  await schedule(p,[now+600000]);
- await click(p,'واگرد');
+ await click(p,'لغو پاسخ');
  await schedule(p,[]);
  await p.locator('[data-grade=good]').click();
  await schedule(p,[now+600000]);
@@ -83,7 +83,7 @@ try{
   await p.clock.setFixedTime(now+30000);
   await answer(p,/۱ روز/);
   await schedule(p,[now+day,now+30000+day]);
-  await click(p,'واگرد');
+  await click(p,'لغو پاسخ');
   await schedule(p,[now+day]);
   await pause(p);
  }

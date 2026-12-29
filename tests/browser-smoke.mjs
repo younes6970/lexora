@@ -25,9 +25,18 @@ try{
  const flash=page.locator('.flash');await flash.waitFor();
  const rect=await page.locator('.review').boundingBox();assert.ok(rect&&Math.abs(rect.x)<1&&Math.abs(rect.width-390)<1,JSON.stringify(rect));
  assert.equal(await page.locator('.meaning').count(),0);
+ assert.equal(await page.locator('.review-heading b').innerText(),'مرور');
+ assert.match(await page.locator('.review-heading small').innerText(),/انگلیسی به فارسی/);
+ assert.equal(await flash.locator('.prompt').innerText(),'واژه تازه');
+ assert.equal(await page.locator('.review .mode,.review .hint-footer,.review .hint').count(),0);
+ assert.equal(await page.locator('.review [role=progressbar]').count(),1);
  const first=await page.locator('.term').textContent();
  await page.getByRole('button',{name:'نمایش پاسخ'}).click();
  await page.locator('.meaning').waitFor();
+ assert.equal(await flash.locator('.prompt').count(),0);
+ assert.equal(await page.locator('.review-footer .label').count(),0);
+ assert.equal(await page.locator('.review [data-grade] small').count(),2);
+ assert.equal(await flash.locator('.example').count(),1);
  await page.locator('[data-grade=good]').click();
  await page.waitForFunction(previous=>document.querySelector('.term')?.textContent!==previous,first);
  await page.locator('.flash').waitFor();
@@ -36,7 +45,7 @@ try{
  await page.getByText('۱ کارت مرورشده امروز',{exact:true}).waitFor();
  await page.reload();await page.getByRole('button',{name:'ادامه تمرین'}).click();
  assert.equal(await page.locator('.term').textContent(),second);
- await page.getByRole('button',{name:'واگرد',exact:true}).click();
+ await page.getByRole('button',{name:'لغو پاسخ',exact:true}).click();
  await page.locator('.meaning').waitFor();assert.equal(await page.locator('.term').textContent(),first);
  await page.locator('[data-grade=again]').click();
  await page.getByRole('button',{name:'توقف و ادامه بعداً'}).click();
@@ -100,17 +109,53 @@ try{
   const p=await rest.newPage();p.on('pageerror',e=>errors.push(e.message));
   const click=name=>p.getByRole('button',{name,exact:true}).click();
   await p.goto(url);await click('اولین واژه‌ات را اضافه کن');
-  await p.locator('#term').fill('Window');await p.locator('#meaning').fill('پنجره');await click('ذخیره واژه');
+  await p.locator('#term').fill('Window');await p.locator('#meaning').fill('پنجره');
+  await p.getByText('جزئیات اختیاری',{exact:true}).click();
+  await p.getByLabel('تمرین شنیداری با تلفظ دستگاه').check();
+  await p.locator('#example').fill('Open the window.');
+  await p.locator('#cloze').fill('Open the ___.');await p.locator('#clozeAnswers').fill('window');
+  await click('ذخیره واژه');
   await click('تنظیمات');await p.locator('#new-limit').fill('1');await p.locator('input[value="sm2:1"]').check();
   p.once('dialog',d=>d.accept());await click('ذخیره تنظیمات');
-  await click('شروع مرور');await click('نمایش پاسخ');await p.locator('[data-grade=good]').click();await click('بازگشت به امروز');
+  await click('شروع مرور');await click('نمایش پاسخ');await p.locator('[data-grade=good]').click();
+  await p.getByRole('heading',{name:'تمرین تمام شد',exact:true}).waitFor();
+  assert.equal(await p.getByText('تمرین تمام شد',{exact:true}).count(),1);
+  assert.match(await p.locator('.finish p').innerText(),/۱ پاسخ ثبت شد/);
+  assert.match(await p.locator('.finish p').innerText(),/مرور بعدی/);
+  await click('لغو آخرین پاسخ');await p.locator('.meaning').waitFor();
+  await p.locator('[data-grade=good]').click();await click('بازگشت به امروز');await p.locator('.review').waitFor({state:'hidden'});
   await p.getByRole('heading',{name:'مرورها تمام شد'}).waitFor();
   await p.getByText(/^مرور بعدی /).waitFor();
   assert.equal(await p.locator('main .hero button').count(),0);
   assert.equal(await p.getByText('۱ کارت مرورشده امروز',{exact:true}).count(),1);
   assert.equal(await p.locator('main [role=progressbar]').count(),0);
   assert.ok(await p.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).direction==='rtl'));
+  // Introduce each secondary card after its actual scheduler gates, using a fixed test clock.
+  await click('تنظیمات');await p.locator('#new-limit').fill('10');await click('ذخیره تنظیمات');await p.locator('dialog').waitFor({state:'hidden'});
+  const base=await p.evaluate(()=>Date.now());
+  for(const [minutes,mode] of [[61,'فارسی به انگلیسی'],[82,'شنیداری'],[103,'جمله']]){
+   await p.clock.setFixedTime(new Date(base+minutes*60_000));await p.reload();
+   await p.getByRole('heading',{name:'امروز',exact:true}).waitFor();
+   await click('شروع مرور');await p.locator('.flash').waitFor();
+   assert.match(await p.locator('.review-heading small').innerText(),new RegExp(mode));
+   assert.equal(await p.locator('.flash .meaning,.flash .mode').count(),0);
+   if(mode==='شنیداری'){
+    await p.getByText('گوش کن و واژه را حدس بزن',{exact:true}).waitFor();
+    const speak=p.locator('.flash').getByRole('button',{name:'پخش تلفظ'});
+    await p.evaluate(()=>{speechSynthesis.getVoices=()=>[];speechSynthesis.speak=u=>{window.spoken=u.text}});
+    await speak.click();assert.equal(await p.evaluate(()=>window.spoken),'Window');
+    assert.equal(await p.locator('.meaning').count(),0);await click('نمایش پاسخ');
+    await p.locator('.meaning').waitFor();assert.equal(await speak.count(),1);
+   }else{
+    if(mode==='جمله')await p.getByText('جای خالی را کامل کن',{exact:true}).waitFor();
+    await p.locator('.flash').click();await p.locator('.meaning').waitFor();
+   }
+   assert.equal(await p.locator('.flash .meaning').innerText(),mode==='جمله'?'window':'Window');
+   assert.equal(await p.locator('.flash .prompt,.flash .hint').count(),0);
+   assert.ok(await p.locator('.review').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).direction==='rtl'));
+   await p.locator('[data-grade=good]').click();await click('بازگشت به امروز');await p.locator('.review').waitFor({state:'hidden'});
+  }
  }finally{await rest.close()}
  assert.deepEqual(errors,[]);
- console.log('Mobile Chromium smoke passed: real review, RTL bounds, hidden answer, pause/reload resume, undo, add/search persisted, offline app reopen, local JSON export/import/validation/confirmation/previous backup restoration. No page errors.');
+ console.log('Mobile Chromium smoke passed: all four card modes, simplified review and finish, RTL bounds, hidden answer, actual grade intervals, resume, undo, local vocabulary, offline reopen and backup recovery. No page errors.');
 }finally{await browser.close()}
