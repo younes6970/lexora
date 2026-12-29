@@ -137,3 +137,37 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
 }
 .method-info svg { width: 22px; height: 22px }
 .method-info:enabled:active { background: var(--lavender) }
+
+/* One daily new-card allowance, using native single-choice radio controls. */
+.daily-limit { border: 0; min-inline-size: 0; padding: 0; margin: 0 0 12px }
+.daily-limit legend { font-size: 13px; font-weight: 700; margin-bottom: 8px; padding: 0 }
+.limit-options { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px }
+.daily-limit .limit-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: var(--control-height);
+  min-width: 0;
+  margin: 0;
+  padding: 7px 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: white;
+  font-size: 15px;
+  cursor: pointer;
+}
+.limit-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.limit-option:has(input:checked) { color: white; background: var(--purple); border-color: var(--purple) }
+.limit-option:has(input:focus-visible) { outline: 2px solid var(--purple); outline-offset: 3px }
+.daily-limit:disabled .limit-option { opacity: .7; cursor: not-allowed }
+.limit-option.limit-legacy { grid-column: 1 / -1; font-size: 13px }
+.daily-limit .thin { margin: 8px 0 0 }
+@media(max-width:300px){.limit-options{grid-template-columns:repeat(3,minmax(44px,1fr))}}

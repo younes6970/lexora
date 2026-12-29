@@ -91,9 +91,12 @@ function BackupPane({data,busy,onReplace,onRestore,notify}:{data:LocalData;busy:
  {error&&<p role="alert" className="error">{error}</p>}
  </details>
 }
+const dailyLimitChoices:readonly number[]=[0,5,10,20,30];
 function SettingsPage({data,onClose,onSave,onReplace,onRestore,notify,busy,onSavingChange,onMethodInfo}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId)=>Promise<void>;onReplace:(data:LocalData)=>Promise<boolean>;onRestore:()=>Promise<void>;notify:(s:string)=>void;busy:boolean;onSavingChange:(saving:boolean)=>void;onMethodInfo:(method:SchedulerId)=>void}){
  const [method,setMethod]=useState(data.library.engine.schedulerId);
  const [prefs,setPrefs]=useState(data.library.settings),[limit,setLimit]=useState(data.library.engine.policy.newCardsPerDay),[error,setError]=useState(''),[saving,setSaving]=useState(false);
+ const savedLimit=data.library.engine.policy.newCardsPerDay;
+ const legacyLimit=dailyLimitChoices.includes(savedLimit)?null:savedLimit;
  const native=Capacitor.isNativePlatform();
  const page=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null);
  useLayerViewport(page);
@@ -126,7 +129,20 @@ function SettingsPage({data,onClose,onSave,onReplace,onRestore,notify,busy,onSav
   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r=".7" fill="currentColor" stroke="none"/></svg>
  </button></div>)}
  </fieldset>
- <label htmlFor="new-limit">{t('settings.newLimit')}</label><input id="new-limit" type="number" min={0} max={100} value={limit} onChange={e=>setLimit(Number(e.target.value))} required/>
+ <fieldset id="new-limit" className="daily-limit" disabled={saving||busy} aria-describedby={limit===0?'new-limit-review-only':undefined}>
+ <legend>{t('settings.newLimit')}</legend>
+ <div className="limit-options">
+ {dailyLimitChoices.map(value=><label key={value} className="limit-option">
+  <input type="radio" name="daily-limit" value={value} checked={limit===value} aria-label={value===0?t('settings.newLimitZero'):t('settings.newLimitOption',{count:fa(value)})} onChange={()=>setLimit(value)}/>
+  <span>{fa(value)}</span>
+ </label>)}
+ {legacyLimit!==null&&<label className="limit-option limit-legacy">
+  <input type="radio" name="daily-limit" value={legacyLimit} checked={limit===legacyLimit} onChange={()=>setLimit(legacyLimit)}/>
+  <span>{t('settings.newLimitPrevious',{count:fa(legacyLimit)})}</span>
+ </label>}
+ </div>
+ {limit===0&&<p id="new-limit-review-only" className="thin">{t('settings.newLimitReviewOnly')}</p>}
+ </fieldset>
  {method==='leitner:1'?<p className="thin">{t('settings.leitnerGrades')}</p>:
  <label className="check-label"><input type="checkbox" checked={prefs.advancedGrades} onChange={e=>setPrefs(v=>({...v,advancedGrades:e.target.checked}))}/> {t('settings.advancedGrades')}</label>}
  <label className="check-label"><input type="checkbox" checked={!!prefs.reviewAlerts} aria-describedby={prefs.reviewAlerts?(native?'settings-alert-permission-hint':'settings-alert-permission-hint settings-web-push-hint'):undefined} onChange={e=>setPrefs({...prefs,reviewAlerts:e.target.checked})}/> {t('settings.reviewAlerts')}</label>

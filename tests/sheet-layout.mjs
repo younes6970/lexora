@@ -29,13 +29,13 @@ try{
   assert.equal(Math.round((await box(settings)).height),700);
   await p.locator('.backup-pane summary').click();
   await fixed(settings,'.settings-head','.settings-body','.settings-footer');
-  await p.locator('#new-limit').fill('13');
+  await p.locator('input[name=daily-limit][value="20"]').check();
   await click('بازگشت');await settings.waitFor({state:'hidden'});
   await p.locator('#search').waitFor();
-  await click('تنظیمات');assert.equal(await p.locator('#new-limit').inputValue(),'10');
-  await p.locator('#new-limit').fill('13');
+  await click('تنظیمات');assert.equal(await p.locator('input[name=daily-limit]:checked').inputValue(),'10');
+  await p.locator('input[name=daily-limit][value="20"]').check();
   await click('ذخیره تنظیمات');await settings.waitFor({state:'hidden'});
-  await click('تنظیمات');assert.equal(await p.locator('#new-limit').inputValue(),'13');
+  await click('تنظیمات');assert.equal(await p.locator('input[name=daily-limit]:checked').inputValue(),'20');
   await click('بازگشت');await settings.waitFor({state:'hidden'});
   await click('افزودن واژه');await sheet.waitFor();
   assert.equal(await sheet.getByRole('button',{name:'بستن',exact:true}).count(),0);
