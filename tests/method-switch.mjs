@@ -19,7 +19,7 @@ try{
    const message=d.message();
    await (accept?d.accept():d.dismiss());
    await submit;
-   if(accept)await page.locator('dialog').waitFor({state:'hidden'});
+   if(accept)await page.locator('.settings-page').waitFor({state:'hidden'});
    return message;
   };
   await page.goto(process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175');
@@ -30,14 +30,14 @@ try{
   await pause();
   await open();
   assert.ok(await radio('fsrs:7').isChecked());
-  assert.ok(await page.locator('dialog').evaluate(d=>getComputedStyle(d).direction==='rtl'&&d.scrollWidth<=d.clientWidth));
+  assert.ok(await page.locator('.settings-page').evaluate(d=>getComputedStyle(d).direction==='rtl'&&d.scrollWidth<=d.clientWidth));
   assert.ok(await page.locator('.method').evaluateAll(rows=>rows.length===3&&rows.every(r=>r.clientHeight>=44&&r.scrollWidth<=r.clientWidth)));
   await radio('sm2:1').focus();
   assert.ok(await radio('sm2:1').evaluate(r=>r===document.activeElement));
   await radio('sm2:1').check();
   assert.match(await confirm(false),/جلسه/);
   assert.ok(await radio('fsrs:7').isChecked());
-  await click('بستن');
+  await click('بازگشت');
   await click('ادامه تمرین');
   await page.locator('.meaning').waitFor();
   await pause();
@@ -54,7 +54,7 @@ try{
    await page.reload();
    await open();
    assert.ok(await radio(id).isChecked());
-   await click('بستن');
+   await click('بازگشت');
    await click('شروع مرور');
    await click('نمایش پاسخ');
    await page.locator('[data-grade=good]').waitFor();

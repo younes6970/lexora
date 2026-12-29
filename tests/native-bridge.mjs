@@ -50,16 +50,16 @@ try{
   await page.waitForFunction(()=>window.spoken==='Hello'||window.calls.some(c=>c.name==='speak'&&c.options.term==='Hello'));
   // Scheduling and disabling a real saved preference must not erase the selected time.
   await reminder.check();assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
-  await click('ذخیره تنظیمات');await page.locator('dialog').waitFor({state:'hidden'});
+  await click('ذخیره تنظیمات');await page.locator('.settings-page').waitFor({state:'hidden'});
   assert.ok(await page.evaluate(()=>window.calls.some(c=>c.name==='schedule'&&c.options.notifications?.some(n=>n.id===77101&&n.schedule.on.hour===21&&n.schedule.on.minute===15))));
   await click('تنظیمات');assert.ok(await reminder.isChecked());assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
   const cancels=await page.evaluate(()=>window.calls.filter(c=>c.name==='cancel'&&c.options.notifications?.some(n=>n.id===77101)).length);
-  await reminder.uncheck();await click('ذخیره تنظیمات');await page.locator('dialog').waitFor({state:'hidden'});
+  await reminder.uncheck();await click('ذخیره تنظیمات');await page.locator('.settings-page').waitFor({state:'hidden'});
   assert.ok(await page.evaluate(before=>window.calls.filter(c=>c.name==='cancel'&&c.options.notifications?.some(n=>n.id===77101)).length>before,cancels));
   await click('تنظیمات');assert.equal(await page.locator('#reminder-time').count(),0);
   await reminder.check();assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
   await page.evaluate(()=>window.back());
-  await page.locator('dialog').waitFor({state:'hidden'});
+  await page.locator('.settings-page').waitFor({state:'hidden'});
   await click('واژه‌های من');
   await click('دسته‌ها');
   await page.locator('#category-name').focus();

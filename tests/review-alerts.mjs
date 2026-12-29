@@ -36,7 +36,7 @@ async function select(p,id){
  await p.locator('input[value="'+id+'"]').check();
  p.once('dialog',d=>d.accept());
  await click(p,'ذخیره تنظیمات');
- await p.locator('dialog').waitFor({state:'hidden'});
+ await p.locator('.settings-page').waitFor({state:'hidden'});
 }
 async function schedule(p,times){
  await p.waitForFunction(expected=>JSON.stringify(window.jobs.at(-1)?.times)===JSON.stringify(expected),times);
@@ -58,7 +58,7 @@ async function download(p){
  const got=p.waitForEvent('download');
  await click(p,'ذخیره پشتیبان');
  const json=JSON.parse(await readFile(await (await got).path(),'utf8'));
- await click(p,'بستن');
+ await click(p,'بازگشت');
  return json;
 }
 try{
@@ -122,7 +122,7 @@ try{
   await clean.locator('.backup-pane summary').click();
   await upload({...saved,version:999});
   await clean.getByRole('alert').waitFor();
-  await click(clean,'بستن');
+  await click(clean,'بازگشت');
   assert.deepEqual((await download(clean)).data.library.engine,saved.data.library.engine);
   await clean.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
   await clean.reload();

@@ -15,7 +15,7 @@ context.on('page',page=>page.on('pageerror',e=>errors.push(e.message)));
 p.on('pageerror',e=>errors.push(e.message));
 context.on('request',r=>{if(r.method()!=='GET'||new URL(r.url()).origin!==new URL(url).origin)requests.push(r.url())});
 const click=(name,page=p)=>page.getByRole('button',{name,exact:true}).click();
-const close=()=>click('بستن');
+const close=async()=>{if(await p.locator('.settings-page').isVisible()){await click('بازگشت')}else await p.keyboard.press('Escape')};
 const openBackup=async()=>{await click('تنظیمات');await p.locator('.backup-pane summary').click()};
 async function exported(){
  await openBackup();
@@ -30,7 +30,7 @@ async function select(id){
  await p.locator('input[value="'+id+'"]').check();
  p.once('dialog',d=>d.accept());
  await click('ذخیره تنظیمات');
- await p.locator('dialog').waitFor({state:'hidden'});
+ await p.locator('.settings-page').waitFor({state:'hidden'});
 }
 const at='2026-12-28T10:12:00.000Z';
 try{
@@ -98,7 +98,7 @@ try{
  await click('تنظیمات');
  await p.locator('#new-limit').fill('9');
  await click('ذخیره تنظیمات');
- await p.locator('dialog').waitFor({state:'hidden'});
+ await p.locator('.settings-page').waitFor({state:'hidden'});
  await stale.locator('#new-limit').fill('8');
  await click('ذخیره تنظیمات',stale);
  await stale.getByText(/داده‌ها در پنجره دیگری/).waitFor();

@@ -1,5 +1,6 @@
 import {t,formatNumber} from './i18n.ts';
 import {useState} from 'react';
+import {Sheet} from './Sheet.tsx';
 import {normalizeAnswer} from './lexora-learning-engine.ts';
 import {uid,type LocalData} from './domain.ts';
 import {createCategory,deleteCategory,FALLBACK_ID,moveWords,renameCategory,reorderCategory,type Category} from './categories.ts';
@@ -15,12 +16,11 @@ export function CategorySelect({categories,value,onChange,label}:{categories:rea
  </select>;
 }
 
-export function CategoryManager({data,save,busy}:Props){
+export function CategoryManager({data,save,busy,onClose}:Props&{onClose:()=>void}){
  const {categories}=data.library;
  const [name,setName]=useState(''),[editing,setEditing]=useState('');
  const reset=()=>{setName('');setEditing('')};
- return <>
-  <p className="thin">{t('categories.priorityHint')}</p>
+ return <Sheet title={t('common.manageCategories')} onClose={onClose} busy={busy} footer={
   <form className="category-form" onSubmit={async e=>{
    e.preventDefault();
    if(!name.trim()||busy)return;
@@ -30,7 +30,8 @@ export function CategoryManager({data,save,busy}:Props){
    <input id="category-name" aria-label={t('categories.name')} placeholder={t('categories.name')} required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/>
    <button className="tool" disabled={busy||!name.trim()}>{editing?t('categories.saveName'):t('common.add')}</button>
    {editing&&<button type="button" className="tool" onClick={reset}>{t('common.cancel')}</button>}
-  </form>
+  </form>}>
+  <p className="thin">{t('categories.priorityHint')}</p>
   {categories.map((c,i)=><div className="category-row" key={c.id}>
    <strong dir="auto">{categoryName(c)}</strong>
    <div className="category-tools">
@@ -46,7 +47,7 @@ export function CategoryManager({data,save,busy}:Props){
     </>}
    </div>
   </div>)}
- </>;
+ </Sheet>;
 }
 
 export function Vocabulary({data,save,busy,filter,onFilter,search,setSearch,onManage,onEdit}:Props&{

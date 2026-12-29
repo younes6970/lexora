@@ -33,7 +33,7 @@ try{
   await click('ذخیره نام');
   await p.getByText('سفرها',{exact:true}).last().waitFor();
   await fit();
-  await click('بستن');
+  await p.keyboard.press('Escape');
   await filter('خانه');
   for(const term of ['Lake','River']){
    await click('افزودن واژه');

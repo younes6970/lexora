@@ -1,7 +1,8 @@
 import {t,formatNumber,uiMessage,LocalizedError} from './i18n.ts';
 import {CategoryManager,CategorySelect,Vocabulary} from './Vocabulary.tsx';
+import {Sheet,useLayerViewport} from './Sheet.tsx';
 import {FALLBACK_ID,moveWords,type Category} from './categories.ts';
-import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {Capacitor,registerPlugin} from '@capacitor/core';
 import {App as NativeApp} from '@capacitor/app';
 import {type SchedulerId,getPrompt,type LearningEngine,type GradeName,type Prompt} from './lexora-learning-engine.ts';
@@ -25,16 +26,12 @@ function relative(at:string|null,now:string):string{
 }
 type IconName='settings'|'home'|'words'|'speaker';
 function Icon({name}:{name:IconName}){return <svg aria-hidden="true" viewBox="0 0 24 24">{name==='settings'?<><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></>:name==='home'?<path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/>:name==='words'?<><rect x="4" y="3" width="13" height="17" rx="2"/><path d="M8 7h5m-5 4h5m5-4h2v14H7"/></>:<path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>}</svg>}
-function Sheet({children,onClose,title}:{children:ReactNode;onClose:()=>void;title:string}){
- const ref=useRef<HTMLDialogElement>(null);
- useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();return()=>{if(d?.open)d.close()}},[]);
- return <dialog ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();onClose()}}><div className="sheet"><div className="handle"/><div className="sheet-head"><h2>{title}</h2><button className="icon" type="button" aria-label={t('common.close')} onClick={onClose}>×</button></div>{children}</div></dialog>
-}
 function WordEditor({categories,initialCategory,word,onClose,onSave,onDelete,busy}:{categories:readonly Category[];initialCategory:string;word:Word|undefined;onClose:()=>void;onSave:(w:Word,reset:boolean,category:string)=>Promise<void>;onDelete:(id:string)=>Promise<void>;busy:boolean}){
  const [category,setCategory]=useState(initialCategory);
  const contentEdited=useRef(false);
  const [english,setEnglish]=useState(word?.english??''),[persian,setPersian]=useState(word?.persian??''),[example,setExample]=useState(word?.example??''),[exampleTranslation,setExampleTranslation]=useState(word?.exampleTranslation??''),[ipa,setIpa]=useState(word?.ipa??''),[cloze,setCloze]=useState(word?.cloze?.sentence??''),[clozeAnswers,setClozeAnswers]=useState(word?.cloze?.answers.join('، ')??''),[listening,setListening]=useState(!!word?.audioRef),[enAliases,setEnAliases]=useState(word?.englishAlternatives?.join('، ')??''),[faAliases,setFaAliases]=useState(word?.persianAlternatives?.join('، ')??'');
  const [error,setError]=useState('');
+ useEffect(()=>{if(error)document.querySelector('#word-form [role=alert]')?.scrollIntoView({block:'nearest'})},[error]);
  const alternatives=(s:string)=>s.split(/[،;\n]/).map(s=>s.trim()).filter(Boolean);
  async function submit(e:FormEvent){e.preventDefault();setError('');
   if(!english.trim()||!persian.trim())return;
@@ -50,8 +47,11 @@ function WordEditor({categories,initialCategory,word,onClose,onSave,onDelete,bus
   let reset=false;if(word&&testedContentChanged(word,w)){reset=window.confirm(t('editor.confirmReset'));if(!reset)return}
   try{await onSave(w,reset,category)}catch(e){setError(message(e))}
  }
- return <Sheet title={word?t('editor.edit'):t('common.newWord')} onClose={onClose}>
- <form onSubmit={submit} onChange={e=>{if(!(e.target instanceof HTMLSelectElement))contentEdited.current=true}}>
+ return <Sheet title={word?t('editor.edit'):t('common.newWord')} onClose={onClose} busy={busy} footer={<>
+ <button form="word-form" type="submit" className="primary" disabled={busy||!english.trim()||!persian.trim()}>{t('editor.save')}</button>
+ {word&&<button type="button" className="quiet danger" disabled={busy} onClick={()=>{if(window.confirm(t('editor.confirmDelete')))void onDelete(word.id)}}>{t('editor.delete')}</button>}
+ </>}>
+ <form id="word-form" onSubmit={submit} onChange={e=>{if(!(e.target instanceof HTMLSelectElement))contentEdited.current=true}}>
  <label htmlFor="term">{t('editor.term')}</label><input id="term" placeholder={t('editor.termPlaceholder')} value={english} onChange={e=>setEnglish(e.target.value)} dir="ltr" required autoComplete="off" maxLength={120}/>
  <label htmlFor="meaning">{t('editor.meaning')}</label><input id="meaning" lang="fa" dir="rtl" placeholder={t('editor.meaningPlaceholder')} value={persian} onChange={e=>setPersian(e.target.value)} required autoComplete="off" maxLength={160}/>
  {categories.length>1&&<label>{t('editor.category')}<CategorySelect categories={categories} label={t('editor.category')} value={category} onChange={setCategory}/></label>}
@@ -67,8 +67,6 @@ function WordEditor({categories,initialCategory,word,onClose,onSave,onDelete,bus
  <label htmlFor="clozeAnswers">{t('editor.clozeAnswer')}</label><input id="clozeAnswers" dir="ltr" placeholder={t('editor.clozeAnswerPlaceholder')} value={clozeAnswers} onChange={e=>setClozeAnswers(e.target.value)} maxLength={300}/>
  </details>
  {error&&<p role="alert" className="error">{error}</p>}
- <button type="submit" className="primary" disabled={busy||!english.trim()||!persian.trim()}>{t('editor.save')}</button>
- {word&&<button type="button" className="quiet danger" disabled={busy} onClick={()=>{if(window.confirm(t('editor.confirmDelete')))void onDelete(word.id)}}>{t('editor.delete')}</button>}
  </form></Sheet>
 }
 function BackupPane({data,busy,onReplace,onRestore,notify}:{data:LocalData;busy:boolean;onReplace:(data:LocalData)=>Promise<boolean>;onRestore:()=>Promise<void>;notify:(s:string)=>void}){
@@ -94,10 +92,14 @@ const methods = [
  {id:'sm2:1',title:t('settings.sm2.title'),hint:t('settings.sm2.hint')},
  {id:'leitner:1',title:t('settings.leitner.title'),hint:t('settings.leitner.hint')},
 ] as const;
-function SettingsSheet({data,onClose,onSave,onReplace,onRestore,notify,busy}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId)=>Promise<void>;onReplace:(data:LocalData)=>Promise<boolean>;onRestore:()=>Promise<void>;notify:(s:string)=>void;busy:boolean}){
+function SettingsPage({data,onClose,onSave,onReplace,onRestore,notify,busy,onSavingChange}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId)=>Promise<void>;onReplace:(data:LocalData)=>Promise<boolean>;onRestore:()=>Promise<void>;notify:(s:string)=>void;busy:boolean;onSavingChange:(saving:boolean)=>void}){
  const [method,setMethod]=useState(data.library.engine.schedulerId);
  const [prefs,setPrefs]=useState(data.library.settings),[limit,setLimit]=useState(data.library.engine.policy.newCardsPerDay),[error,setError]=useState(''),[saving,setSaving]=useState(false);
  const native=Capacitor.isNativePlatform();
+ const page=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null);
+ useLayerViewport(page);
+ useEffect(()=>{heading.current?.focus({preventScroll:true})},[]);
+ useEffect(()=>{if(error)page.current?.querySelector('#settings-form [role=alert]')?.scrollIntoView({block:'nearest'})},[error]);
  async function handle(e:FormEvent){e.preventDefault();
  if(busy||saving)return;
  if(method!==data.library.engine.schedulerId){
@@ -105,14 +107,16 @@ function SettingsSheet({data,onClose,onSave,onReplace,onRestore,notify,busy}:{da
    setMethod(data.library.engine.schedulerId);return;
   }
  }
- setError('');setSaving(true);
+ setError('');setSaving(true);onSavingChange(true);
  const changed=native&&(prefs.reminderEnabled!==data.library.settings.reminderEnabled||(prefs.reminderEnabled&&prefs.reminderTime!==data.library.settings.reminderTime));
  try{if(prefs.reviewAlerts&&!data.library.settings.reviewAlerts)await prepareAlerts();
  if(changed){if(prefs.reminderEnabled)await scheduleReminder(prefs.reminderTime);else await cancelReminder()}
   await onSave(prefs,limit,method);
- }catch(e){if(changed){try{if(data.library.settings.reminderEnabled)await scheduleReminder(data.library.settings.reminderTime);else await cancelReminder()}catch{setError(t('settings.checkAlerts',{error:message(e)}));setSaving(false);return}}setError(message(e))}finally{setSaving(false)}}
- return <Sheet title={t('common.settings')} onClose={onClose}>
- <form onSubmit={handle}>
+ }catch(e){if(changed){try{if(data.library.settings.reminderEnabled)await scheduleReminder(data.library.settings.reminderTime);else await cancelReminder()}catch{setError(t('settings.checkAlerts',{error:message(e)}));setSaving(false);return}}setError(message(e))}finally{setSaving(false);onSavingChange(false)}}
+ return <section ref={page} className="app settings-page" aria-labelledby="settings-heading" onKeyDown={e=>{if(e.key==='Escape'&&!busy&&!saving)onClose()}}>
+ <header className="settings-head"><button type="button" className="icon" aria-label={t('common.back')} disabled={busy||saving} onClick={onClose}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><h1 ref={heading} id="settings-heading" tabIndex={-1}>{t('common.settings')}</h1></header>
+ <main className="settings-body">
+ <form id="settings-form" onSubmit={handle}>
  <fieldset className="methods" disabled={saving||busy}>
  <legend>{t('settings.method')}</legend>
  {methods.map(({id,title,hint})=><label key={id} className="method">
@@ -132,10 +136,11 @@ function SettingsSheet({data,onClose,onSave,onReplace,onRestore,notify,busy}:{da
   <div>{t('settings.testSpeech')} <Speak term="Hello" notify={setError}/></div>
  </details>
  {error&&<p role="alert" className="error">{error}</p>}
- <button className="primary" type="submit" disabled={busy||saving}>{t('settings.save')}</button>
  </form>
  <BackupPane data={data} busy={busy||saving} onReplace={onReplace} onRestore={onRestore} notify={notify}/>
- </Sheet>
+ </main>
+ <div className="settings-footer"><button form="settings-form" className="primary" type="submit" disabled={busy||saving}>{t('settings.save')}</button></div>
+ </section>
 }
 const deviceSpeech=registerPlugin<{speak(options:{term:string}):Promise<void>}>('DeviceSpeech');
 function Speak({term,notify}:{term:string;notify:(s:string)=>void}){
@@ -158,17 +163,20 @@ function Speak({term,notify}:{term:string;notify:(s:string)=>void}){
 
 export default function App(){
  const [filter,setFilter]=useState(''),[managing,setManaging]=useState(false);
- const [record,setRecord]=useState<RecordData|null>(null),[engine,setEngine]=useState<LearningEngine|null>(null),[fatal,setFatal]=useState(''),[tab,setTab]=useState<'today'|'words'>('today'),[editor,setEditor]=useState<string|null|undefined>(undefined),[settings,setSettings]=useState(false),[reviewOpen,setReviewOpen]=useState(false),[search,setSearch]=useState(''),[toast,setToast]=useState(''),[busy,setBusy]=useState(false),[clock,setClock]=useState(nowISO);
+ const [record,setRecord]=useState<RecordData|null>(null),[engine,setEngine]=useState<LearningEngine|null>(null),[fatal,setFatal]=useState(''),[tab,setTab]=useState<'today'|'words'>('today'),[editor,setEditor]=useState<string|null|undefined>(undefined),[settings,setSettings]=useState(false),[settingsSaving,setSettingsSaving]=useState(false),[reviewOpen,setReviewOpen]=useState(false),[search,setSearch]=useState(''),[toast,setToast]=useState(''),[busy,setBusy]=useState(false),[clock,setClock]=useState(nowISO);
  const recordRef=useRef<RecordData|null>(null),engineRef=useRef<LearningEngine|null>(null),lock=useRef(false),toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const settingsTrigger=useRef<HTMLButtonElement>(null);
+ const hadSettings=useRef(false);
+ useEffect(()=>{if(hadSettings.current&&!settings)settingsTrigger.current?.focus({preventScroll:true});hadSettings.current=settings},[settings]);
  const notify=useCallback((s:string)=>{setToast(s);if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),3600)},[]);
  useEffect(()=>{let mounted=true;void(async()=>{try{const r=await loadLocal(),data=await validateLocal(r.data),eng=await prepareEngine(data);if(!mounted)return;
   recordRef.current={...r,data};engineRef.current=eng;setRecord(recordRef.current);setEngine(eng);setClock(nowISO());
  }catch(e){if(mounted)setFatal(message(e))}})();return()=>{mounted=false}},[]);
  useEffect(()=>{const timer=setInterval(()=>setClock(nowISO()),20_000);const refresh=()=>setClock(nowISO());window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}},[]);
  useEffect(()=>{if(!Capacitor.isNativePlatform())return;let remove:undefined|(()=>void);let cancelled=false;
-  void NativeApp.addListener('backButton',()=>{if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(settings)setSettings(false);else if(reviewOpen){setReviewOpen(false);setTab('today')}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
+  void NativeApp.addListener('backButton',()=>{if(busy||settingsSaving)return;if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(settings)setSettings(false);else if(reviewOpen){setReviewOpen(false);setTab('today')}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
   return()=>{cancelled=true;remove?.()};
- },[editor,managing,settings,reviewOpen,tab]);
+ },[editor,managing,settings,reviewOpen,tab,busy,settingsSaving]);
  async function commit(change:(d:LocalData,e:LearningEngine)=>LocalData,backup=false):Promise<boolean>{
   if(lock.current||!recordRef.current||!engineRef.current)return false;
   lock.current=true;setBusy(true);
@@ -215,8 +223,8 @@ export default function App(){
  const restoreBackup=async()=>{try{const backup=await loadBackup();if(!backup){notify(t('backup.noPrevious'));return}if(!window.confirm(t('backup.confirmPrevious')))return;
   const restored=withDeviceSettings(await validateLocal(backup.data),data);if(await commit(()=>restored,true))notify(t('backup.previousRestored'));
  }catch(e){notify(message(e))}};
- return <><div className="app">
- <header><button className="icon" aria-label={t('common.settings')} onClick={()=>setSettings(true)}><Icon name="settings"/></button><div className="brand">lexora<span>.</span></div></header>
+ return <><div className="app" hidden={settings}>
+ <header><button ref={settingsTrigger} className="icon" aria-label={t('common.settings')} onClick={()=>setSettings(true)}><Icon name="settings"/></button><div className="brand">lexora<span>.</span></div></header>
  <main>{tab==='today'?<>
  <h1 className="title">{t('today.title')}</h1>
  <section className="hero">
@@ -257,14 +265,12 @@ export default function App(){
  <button className="primary" disabled={busy} onClick={()=>void commit(d=>reveal(d))}>{t('review.reveal')}</button>}</div>
  </>}
  </section>}
- {managing&&<Sheet title={t('common.manageCategories')} onClose={()=>setManaging(false)}>
-  <CategoryManager data={data} busy={busy} save={commit}/>
- </Sheet>}
+ {managing&&<CategoryManager data={data} busy={busy} save={commit} onClose={()=>setManaging(false)}/>}
  {editor!==undefined&&<WordEditor categories={data.library.categories} initialCategory={selectedWord?data.library.membership[selectedWord.id]!:(tab==='words'&&activeFilter||FALLBACK_ID)} key={editor??'new'} word={selectedWord} busy={busy} onClose={()=>setEditor(undefined)} onSave={async(w,reset,category)=>{if(await commit(d=>{
    const saved=w===selectedWord?d:saveWord(d,w,nowISO(),reset);
    return saved.library.membership[w.id]===category?saved:moveWords(saved,[w.id],category);
   })){setEditor(undefined);notify(t('editor.saved'))}else throw new LocalizedError('editor.saveFailed')} } onDelete={async id=>{if(await commit(d=>deleteWord(d,id))){setEditor(undefined);notify(t('editor.deleted'))}}}/>}
- {settings&&<SettingsSheet key={record.revision} data={data} busy={busy} notify={notify} onClose={()=>setSettings(false)} onReplace={backupReplace} onRestore={restoreBackup} onSave={async(prefs,limit,method)=>{
+ {settings&&<SettingsPage onSavingChange={setSettingsSaving} key={record.revision} data={data} busy={busy} notify={notify} onClose={()=>setSettings(false)} onReplace={backupReplace} onRestore={restoreBackup} onSave={async(prefs,limit,method)=>{
   if(await commit(d=>{
    if(d!==data)throw new LocalizedError('settings.changed');
    return applyPreferences(d,prefs,limit,method);

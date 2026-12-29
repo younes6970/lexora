@@ -16,7 +16,7 @@ try{
  assert.equal(await page.locator('#term').getAttribute('placeholder'),'improve');
  assert.equal(await page.locator('#meaning').getAttribute('placeholder'),'بهتر شدن');
  assert.equal(await page.locator('details[open]').count(),0);
- await page.getByRole('button',{name:'بستن'}).click();
+ await page.keyboard.press('Escape');
  await firstWord.waitFor();
  assert.equal(await page.locator('main [role=progressbar]').count(),0);
  await page.getByRole('button',{name:'واژه‌های نمونه'}).click();
@@ -57,7 +57,7 @@ try{
  await page.getByRole('button',{name:'واژه‌های من'}).click();
  await page.locator('#search').fill('notebook');await page.getByRole('button',{name:/Notebook/}).click();
  await page.locator('#example').count(); // optional disclosure remains collapsed
- await page.getByRole('button',{name:'بستن'}).click();
+ await page.keyboard.press('Escape');
  await page.getByRole('button',{name:/Notebook/}).waitFor();
  await page.evaluate(async()=>{if('serviceWorker' in navigator)await navigator.serviceWorker.ready});
  await page.reload();await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
@@ -88,7 +88,7 @@ try{
  const bytes=await readFile(await download.path());const saved=JSON.parse(bytes.toString('utf8'));
  assert.equal(saved.format,'lexora-backup');assert.ok(saved.data.library.words.some(w=>w.english==='Notebook'));
  assert.ok(saved.data.library.engine.events.length>0);
- await page.getByRole('button',{name:'بستن'}).click();
+ await page.getByRole('button',{name:'بازگشت',exact:true}).click();
  await page.getByRole('button',{name:/Notebook/}).click();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'حذف واژه'}).click();
  await page.getByText('واژه‌ای پیدا نشد.').waitFor();
@@ -102,13 +102,13 @@ try{
  // Accept a valid backup only after explicit confirmation.
  page.once('dialog',d=>d.accept());await page.locator('input[type=file]').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:bytes});
  await page.getByText('نسخه پشتیبان بازیابی شد.').waitFor();
- await page.getByRole('button',{name:'بستن'}).click();
+ await page.getByRole('button',{name:'بازگشت',exact:true}).click();
  await page.getByRole('button',{name:/Notebook/}).waitFor();
  // Previous-state retention: return to the deleted-word state on explicit restore.
  await page.getByRole('button',{name:'تنظیمات'}).click();await page.locator('.backup-pane summary').click();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'بازیابی نسخه قبلی'}).click();
  await page.getByText('نسخه محلی قبلی بازگردانده شد.').waitFor();
- await page.getByRole('button',{name:'بستن'}).click();await page.getByText('واژه‌ای پیدا نشد.').waitFor();
+ await page.getByRole('button',{name:'بازگشت',exact:true}).click();await page.getByText('واژه‌ای پیدا نشد.').waitFor();
  await context.setOffline(false);
  assert.deepEqual(errors,[]);
  // The no-ready-cards state is not a disabled start button or a false progress goal.
@@ -148,7 +148,7 @@ try{
   assert.equal(await p.locator('main [role=progressbar]').count(),0);
   assert.ok(await p.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).direction==='rtl'));
   // Introduce each secondary card after its actual scheduler gates, using a fixed test clock.
-  await click('تنظیمات');await p.locator('#new-limit').fill('10');await click('ذخیره تنظیمات');await p.locator('dialog').waitFor({state:'hidden'});
+  await click('تنظیمات');await p.locator('#new-limit').fill('10');await click('ذخیره تنظیمات');await p.locator('.settings-page').waitFor({state:'hidden'});
   const base=await p.evaluate(()=>Date.now());
   for(const [minutes,mode] of [[61,'فارسی به انگلیسی'],[82,'شنیداری'],[103,'جمله']]){
    await p.clock.setFixedTime(new Date(base+minutes*60_000));await p.reload();
@@ -181,10 +181,10 @@ try{
   const resetDialog=p.waitForEvent('dialog');
   const save=p.getByRole('button',{name:'ذخیره واژه',exact:true}).click();
   const dialog=await resetDialog;assert.match(dialog.message(),/پاسخ‌های جایگزین، سابقه تمرین این واژه را بازنشانی/);await dialog.dismiss();await save;
-  await click('بستن');await p.locator('.word-row').filter({hasText:'Window'}).click();
+  await p.keyboard.press('Escape');await p.locator('.word-row').filter({hasText:'Window'}).click();
   await p.getByText('جزئیات اختیاری',{exact:true}).click();
   assert.equal(await p.locator('#enAliases').inputValue(),'opening، casement');
-  await click('بستن');
+  await p.keyboard.press('Escape');
  }finally{await rest.close()}
  assert.deepEqual(errors,[]);
  console.log('Mobile Chromium smoke passed: all four card modes, simplified review and finish, RTL bounds, hidden answer, actual grade intervals, resume, undo, local vocabulary, offline reopen and backup recovery. No page errors.');
