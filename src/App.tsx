@@ -1,3 +1,4 @@
+import {IpaKeyboard,fieldProps as ipaProps} from './IpaField.tsx';
 import {t,formatNumber,uiMessage,LocalizedError} from './i18n.ts';
 import {CategoryManager,CategorySelect,Vocabulary} from './Vocabulary.tsx';
 import {Sheet,useLayerViewport} from './Sheet.tsx';
@@ -42,9 +43,10 @@ function ListeningInfo({onClose}:{onClose:()=>void}){
  </Sheet>;
 }
 
-function WordEditor({onListeningInfo,categories,initialCategory,word,onClose,onSave,onDelete,busy}:{onListeningInfo:()=>void;categories:readonly Category[];initialCategory:string;word:Word|undefined;onClose:()=>void;onSave:(w:Word,reset:boolean,category:string)=>Promise<void>;onDelete:(id:string)=>Promise<void>;busy:boolean}){
+function WordEditor({ipaOpen,setIpaOpen,onListeningInfo,categories,initialCategory,word,onClose,onSave,onDelete,busy}:{ipaOpen:boolean;setIpaOpen:(open:boolean)=>void;onListeningInfo:()=>void;categories:readonly Category[];initialCategory:string;word:Word|undefined;onClose:()=>void;onSave:(w:Word,reset:boolean,category:string)=>Promise<void>;onDelete:(id:string)=>Promise<void>;busy:boolean}){
  const [category,setCategory]=useState(initialCategory);
  const contentEdited=useRef(false);
+ const ipaSelection=useRef<[number,number]|null>(null);
  const [english,setEnglish]=useState(word?.english??''),[persian,setPersian]=useState(word?.persian??''),[example,setExample]=useState(word?.example??''),[exampleTranslation,setExampleTranslation]=useState(word?.exampleTranslation??''),[ipa,setIpa]=useState(word?.ipa??''),[cloze,setCloze]=useState(word?.cloze?.sentence??''),[clozeAnswers,setClozeAnswers]=useState(word?.cloze?.answers.join('، ')??''),[listening,setListening]=useState(!!word?.audioRef),[enAliases,setEnAliases]=useState(word?.englishAlternatives?.join('، ')??''),[faAliases,setFaAliases]=useState(word?.persianAlternatives?.join('، ')??'');
  const [error,setError]=useState('');
  useEffect(()=>{if(error)document.querySelector('#word-form [role=alert]')?.scrollIntoView({block:'nearest'})},[error]);
@@ -63,7 +65,7 @@ function WordEditor({onListeningInfo,categories,initialCategory,word,onClose,onS
   let reset=false;if(word&&testedContentChanged(word,w)){reset=window.confirm(t('editor.confirmReset'));if(!reset)return}
   try{await onSave(w,reset,category)}catch(e){setError(message(e))}
  }
- return <Sheet title={word?t('editor.edit'):t('common.newWord')} onClose={onClose} busy={busy} footer={<>
+ return <><Sheet title={word?t('editor.edit'):t('common.newWord')} onClose={onClose} busy={busy} footer={<>
  <button form="word-form" type="submit" className="primary" disabled={busy||!english.trim()||!persian.trim()}>{t('editor.save')}</button>
  {word&&<button type="button" className="quiet danger" disabled={busy} onClick={()=>{if(window.confirm(t('editor.confirmDelete',{word:word.english})))void onDelete(word.id)}}>{t('editor.delete')}</button>}
  </>}>
@@ -74,7 +76,13 @@ function WordEditor({onListeningInfo,categories,initialCategory,word,onClose,onS
  <details><summary>{t('editor.details')}</summary>
  <label htmlFor="example">{t('editor.example')}</label><input id="example" dir="ltr" placeholder={t('editor.examplePlaceholder')} value={example} onChange={e=>setExample(e.target.value)} maxLength={300}/>
  <label htmlFor="translation">{t('editor.translation')}</label><input id="translation" lang="fa" dir="rtl" value={exampleTranslation} onChange={e=>setExampleTranslation(e.target.value)} maxLength={300}/>
- <label htmlFor="ipa">{t('editor.ipa')}</label><input id="ipa" dir="ltr" value={ipa} onChange={e=>setIpa(e.target.value)} maxLength={80}/>
+ <label htmlFor="ipa">{t('editor.ipa')}</label>
+ <div className="ipa-entry">
+  <input {...ipaProps} id="ipa" value={ipa} onChange={e=>setIpa(e.target.value)}
+   onBlur={e=>{ipaSelection.current=[e.target.selectionStart??ipa.length,e.target.selectionEnd??ipa.length]}}/>
+  <button type="button" className="tool" aria-haspopup="dialog" disabled={busy}
+   onClick={e=>{e.currentTarget.focus({preventScroll:true});setIpaOpen(true)}}>{t('ipa.open')}</button>
+ </div>
  <label htmlFor="enAliases">{t('editor.englishAlternatives')}</label><input id="enAliases" aria-describedby="editor-alternatives-hint" dir="ltr" value={enAliases} onChange={e=>setEnAliases(e.target.value)} maxLength={350}/>
  <label htmlFor="faAliases">{t('editor.persianAlternatives')}</label><input id="faAliases" aria-describedby="editor-alternatives-hint" lang="fa" dir="rtl" value={faAliases} onChange={e=>setFaAliases(e.target.value)} maxLength={350}/>
  <p id="editor-alternatives-hint" className="thin">{t('editor.alternativesHint')}</p>
@@ -91,6 +99,12 @@ function WordEditor({onListeningInfo,categories,initialCategory,word,onClose,onS
  </details>
  {error&&<p role="alert" className="error">{error}</p>}
  </form></Sheet>
+ {ipaOpen&&<IpaKeyboard word={english.trim()} initial={ipa} selection={ipaSelection.current??[ipa.length,ipa.length]}
+  close={()=>setIpaOpen(false)} apply={value=>{
+   if(value!==ipa)contentEdited.current=true;
+   ipaSelection.current=null;setIpa(value);setIpaOpen(false);
+  }}/>}
+ </>;
 }
 function BackupPane(){
  const items=[
@@ -225,6 +239,7 @@ function Speak({term,notify}:{term:string;notify:(s:string)=>void}){
 export default function App(){
  const [filter,setFilter]=useState(''),[managing,setManaging]=useState(false);
  const [record,setRecord]=useState<RecordData|null>(null),[engine,setEngine]=useState<LearningEngine|null>(null),[fatal,setFatal]=useState(''),[tab,setTab]=useState<'today'|'words'>('today'),[editor,setEditor]=useState<string|null|undefined>(undefined),[settings,setSettings]=useState(false),[settingsSaving,setSettingsSaving]=useState(false),[reviewOpen,setReviewOpen]=useState(false),[search,setSearch]=useState(''),[toast,setToast]=useState(''),[busy,setBusy]=useState(false),[clock,setClock]=useState(nowISO);
+ const [ipaOpen,setIpaOpen]=useState(false);
  const [listeningInfo,setListeningInfo]=useState(false);
  const [methodInfo,setMethodInfo]=useState<SchedulerId|null>(null);
  const [notificationInfo,setNotificationInfo]=useState<NotificationKind|null>(null);
@@ -238,9 +253,9 @@ export default function App(){
  }catch(e){if(mounted)setFatal(message(e))}})();return()=>{mounted=false}},[]);
  useEffect(()=>{const timer=setInterval(()=>setClock(nowISO()),20_000);const refresh=()=>setClock(nowISO());window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}},[]);
  useEffect(()=>{if(!Capacitor.isNativePlatform())return;let remove:undefined|(()=>void);let cancelled=false;
-  void NativeApp.addListener('backButton',()=>{if(busy||settingsSaving)return;if(listeningInfo)setListeningInfo(false);else if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(methodInfo!==null)setMethodInfo(null);else if(notificationInfo!==null)setNotificationInfo(null);else if(settings)setSettings(false);else if(reviewOpen){setReviewOpen(false);setTab('today')}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
+  void NativeApp.addListener('backButton',()=>{if(busy||settingsSaving)return;if(ipaOpen)setIpaOpen(false);else if(listeningInfo)setListeningInfo(false);else if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(methodInfo!==null)setMethodInfo(null);else if(notificationInfo!==null)setNotificationInfo(null);else if(settings)setSettings(false);else if(reviewOpen){setReviewOpen(false);setTab('today')}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
   return()=>{cancelled=true;remove?.()};
- },[editor,managing,settings,reviewOpen,tab,busy,settingsSaving,methodInfo,notificationInfo,listeningInfo]);
+ },[editor,managing,settings,reviewOpen,tab,busy,settingsSaving,methodInfo,notificationInfo,listeningInfo,ipaOpen]);
  async function commit(change:(d:LocalData,e:LearningEngine)=>LocalData,backup=false):Promise<boolean>{
   if(lock.current||!recordRef.current||!engineRef.current)return false;
   lock.current=true;setBusy(true);
@@ -322,7 +337,7 @@ export default function App(){
  <div className="review-center"><div className="card-wrap"><div key={card.seed.id+String(session!.revealed)} className={'flash card-enter '+(!session!.revealed&&card.seed.kind!=='listening'?'tap':'')} data-side={session!.revealed?'back':'front'} onClick={()=>{if(!session!.revealed&&card.seed.kind!=='listening')void commit(d=>reveal(d))}}>
  {!session!.revealed&&card.schedule.isNew&&<span className="prompt">{t('review.fresh')}</span>}
  {prompt.question!==null?<div className={'term '+(prompt.questionLanguage==='fa'?'persian-term':'')} dir={prompt.questionLanguage==='fa'?'rtl':'ltr'} lang={prompt.questionLanguage}>{prompt.question}</div>:!session!.revealed?<><div className="term persian-term">{t('review.listen')}</div><Speak term={word!.english} notify={notify}/></>:null}
- {session!.revealed?<><div className={'meaning '+(prompt.answerLanguage==='en'?'english-answer':'')} dir={prompt.answerLanguage==='en'?'ltr':'rtl'} lang={prompt.answerLanguage}>{prompt.answer}</div>{word!.ipa&&<span className="thin" dir="ltr">{word!.ipa}</span>}<Speak term={word!.english} notify={notify}/>
+ {session!.revealed?<><div className={'meaning '+(prompt.answerLanguage==='en'?'english-answer':'')} dir={prompt.answerLanguage==='en'?'ltr':'rtl'} lang={prompt.answerLanguage}>{prompt.answer}</div>{word!.ipa&&<span className="ipa-review" dir="ltr">{word!.ipa}</span>}<Speak term={word!.english} notify={notify}/>
  {word!.example&&<div className="example" lang="en">{word!.example}</div>}{word!.exampleTranslation&&<div className="thin" lang="fa" dir="rtl">{word!.exampleTranslation}</div>}</>:card.seed.kind==='context'?<div className="hint">{t('review.contextHint')}</div>:null}
  </div></div></div>
  <div className="review-footer">{session!.revealed?<div className={'grade-row '+(grades.length>2?'expanded':'')}>{grades.map(name=><button key={name} className={'grade '+name} data-grade={name} disabled={busy} onClick={()=>void doGrade(name)}>{gradeLabel[name]}{preview?.[name]&&<small>{relative(preview[name],clock)}</small>}</button>)}</div>:
@@ -330,7 +345,7 @@ export default function App(){
  </>}
  </section>}
  {managing&&<CategoryManager data={data} busy={busy} save={commit} onClose={()=>setManaging(false)}/>}
- {editor!==undefined&&<WordEditor onListeningInfo={()=>setListeningInfo(true)} categories={data.library.categories} initialCategory={selectedWord?data.library.membership[selectedWord.id]!:(tab==='words'&&activeFilter||FALLBACK_ID)} key={editor??'new'} word={selectedWord} busy={busy} onClose={()=>setEditor(undefined)} onSave={async(w,reset,category)=>{if(await commit(d=>{
+ {editor!==undefined&&<WordEditor ipaOpen={ipaOpen} setIpaOpen={setIpaOpen} onListeningInfo={()=>setListeningInfo(true)} categories={data.library.categories} initialCategory={selectedWord?data.library.membership[selectedWord.id]!:(tab==='words'&&activeFilter||FALLBACK_ID)} key={editor??'new'} word={selectedWord} busy={busy} onClose={()=>setEditor(undefined)} onSave={async(w,reset,category)=>{if(await commit(d=>{
    const saved=w===selectedWord?d:saveWord(d,w,nowISO(),reset);
    return saved.library.membership[w.id]===category?saved:moveWords(saved,[w.id],category);
   })){setEditor(undefined);notify(t('editor.saved'))}else throw new LocalizedError('editor.saveFailed')} } onDelete={async id=>{if(await commit(d=>deleteWord(d,id))){setEditor(undefined);notify(t('editor.deleted'))}}}/>}

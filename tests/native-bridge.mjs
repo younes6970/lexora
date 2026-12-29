@@ -86,6 +86,17 @@ try{
   await page.evaluate(()=>window.back());
   await page.locator('.settings-page').waitFor({state:'hidden'});
   await click('واژه‌های من');
+  await click('افزودن واژه');
+  await page.getByText('جزئیات اختیاری',{exact:true}).click();
+  await page.locator('#ipa').fill('ə');
+  await click('صفحه‌کلید IPA');
+  await click('واکه‌ها');
+  await click('ɪ');
+  await page.evaluate(()=>window.back());
+  await page.locator('.ipa-pad').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#ipa').inputValue(),'ə');
+  await page.evaluate(()=>window.back());
+  await page.locator('#word-form').waitFor({state:'hidden'});
   await click('دسته‌ها');
   await page.locator('#category-name').focus();
   await page.setViewportSize({width:320,height:370});
