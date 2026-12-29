@@ -6,10 +6,32 @@ const files=(await walk('dist')).filter(p=>!p.endsWith('/sw.js')).sort();
 const hash=createHash('sha256');for(const file of files)hash.update(await readFile(file));
 const urls=files.map(f=>'/'+path.relative('dist',f).replaceAll(path.sep,'/'));
 await writeFile('dist/sw.js',`const CACHE='lexora-${hash.digest('hex').slice(0,16)}',URLS=${JSON.stringify(urls)};
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(URLS))));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('lexora-')&&k!==CACHE).map(k=>caches.delete(k))))));
-self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin)return;
-if(r.mode==='navigate'){e.respondWith(caches.open(CACHE).then(c=>c.match('/index.html')).then(v=>v||fetch(r)));return}
-if(URLS.includes(u.pathname))e.respondWith(caches.open(CACHE).then(c=>c.match(u.pathname)).then(v=>v||fetch(r)));});
+self.addEventListener('install',event=>event.waitUntil(Promise.all([
+ self.skipWaiting(),
+ caches.open(CACHE).then(cache=>cache.addAll(URLS)),
+])));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ // A document already open during activation can still request its hashed chunks.
+ const old=(await caches.keys()).filter(key=>/^lexora-[a-f0-9]{16}$/.test(key)&&key!==CACHE);
+ await self.clients.claim();
+ await Promise.all(old.slice(0,-1).map(key=>caches.delete(key)));
+})()));
+self.addEventListener('fetch',event=>{
+ const request=event.request,url=new URL(request.url);
+ if(request.method!=='GET'||url.origin!==self.location.origin)return;
+ const path=request.mode==='navigate'?'/index.html':url.pathname;
+ if(URLS.includes(path)){
+  event.respondWith(caches.match(path,{cacheName:CACHE}).then(hit=>hit||fetch(request)));
+ }else if(path.startsWith('/assets/')){
+  event.respondWith((async()=>{
+   for(const key of await caches.keys()){
+    if(key===CACHE||!/^lexora-[a-f0-9]{16}$/.test(key))continue;
+    const hit=await caches.match(path,{cacheName:key});
+    if(hit)return hit;
+   }
+   return fetch(request);
+  })());
+ }
+});
 `);
 await writeFile('dist/sw.js',await readFile('scripts/alerts-sw.js'),{flag:'a'});

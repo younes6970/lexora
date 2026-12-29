@@ -134,13 +134,6 @@ function canonicalPolicy(input: Partial<LearningPolicy>): Readonly<LearningPolic
   new Intl.DateTimeFormat('en-CA', { timeZone: p.timezone }).format(new Date(0));
   return Object.freeze(p);
 }
-function dayKey(at: ISOInstant, timezone: string): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    calendar: 'gregory', numberingSystem: 'latn', timeZone: timezone,
-    year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(asDate(at));
-  return ['year', 'month', 'day'].map(k => parts.find(part => part.type === k)?.value).join('-');
-}
 function validateWord(word: Word): void {
   id(word.id, 'word.id');
   requiredText(word.english, 'English'); requiredText(word.persian, 'Persian');
@@ -295,6 +288,11 @@ export async function createLearningEngine(input: Partial<LearningPolicy> = {}, 
 function bindScheduler<S extends SchedulerState, L, V extends Registered['version']>(
   policy: Readonly<LearningPolicy>, scheduler: Scheduler<S, L, V>,
 ) {
+  // The policy is immutable. Reuse its calendar across all cards and queue refreshes.
+  const localDay = new Intl.DateTimeFormat('en-CA', {
+    calendar: 'gregory', numberingSystem: 'latn', timeZone: policy.timezone,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+  });
   function replay(seeds: readonly CardSeed[], events: readonly LearningEvent[] = []): LearningSnapshot<S, L> {
     const stableSeeds = canonicalSeeds(seeds);
     const log = journal(events);
@@ -341,8 +339,8 @@ function bindScheduler<S extends SchedulerState, L, V extends Registered['versio
       if (recognition.get(wordId) === event.cardId && event.rating !== 'again' && !firstSuccess.has(wordId))
         firstSuccess.set(wordId, ms(event.at));
     }
-    const today = dayKey(now, policy.timezone);
-    const introducedToday = [...firstReview.values()].filter(at => dayKey(at, policy.timezone) === today).length;
+    const today = localDay.format(timestamp);
+    const introducedToday = [...firstReview.values()].filter(at => localDay.format(asDate(at)) === today).length;
     const budget = Math.max(0, policy.newCardsPerDay - introducedToday);
     const due: QueueItem<S>[] = [], fresh: QueueItem<S>[] = [];
     let blockedBySiblingCount = 0;
