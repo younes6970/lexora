@@ -215,10 +215,17 @@ export default function App(){
  return <><div className="app">
  <header><button className="icon" aria-label={t('common.settings')} onClick={()=>setSettings(true)}><Icon name="settings"/></button><div className="brand">lexora<span>.</span></div></header>
  <main>{tab==='today'?<>
- <div className="eyebrow">{t('today.dailyReview')}</div><h1 className="title">{t('today.title')}</h1><p className="sub">{t('today.subtitle')}</p>
- <section className="hero"><div className="hero-top"><span className="chip">{canResume?t('today.resumeChip'):t('today.readyChip')}</span><span className="thin light">{t('today.languagePair')}</span></div><div className="hero-figure"><div><div className="due">{fa(available)}</div><h2>{t('today.cardsDue')}</h2><p>{available?t('today.practiceMinutes'):q?.nextDueAt?t('today.nextDue',{when:relative(q.nextDueAt,clock)}):data.library.words.length?t('today.noCards'):t('today.firstWord')}</p></div><div className="card-art" aria-hidden="true"><span>Aa</span></div></div><button className="primary" disabled={busy||(!available&&!canResume)} onClick={()=>void start()}>{canResume?t('today.resume'):t('today.start')}</button></section>
- <button className="small-action" onClick={()=>setEditor(null)}><span><b>{t('today.quickAddTitle')}</b><small>{t('today.quickAddHint')}</small></span><span className="plus">+</span></button>
- <div className="progress-info"><b>{t('today.reviewed')}</b><span>{t('today.reviewedCount',{count:fa(reviewed)})}</span></div><div className="track" role="progressbar" aria-label={t('today.reviewed')} aria-valuenow={Math.min(100,Math.round(reviewed/10*100))} aria-valuemin={0} aria-valuemax={100}><i style={{width:Math.min(100,reviewed/10*100)+'%'}}/></div>
+ <h1 className="title">{t('today.title')}</h1>
+ <section className="hero">
+  <div className="hero-figure"><div>
+   {stats&&available>0?<><div className="due">{fa(available)}</div><h2>{t('today.cardsDue')}</h2></>:
+    stats&&data.library.words.length>0&&!canResume?<h2>{t('today.noCards')}</h2>:null}
+   {stats&&!available&&q?.nextDueAt&&<p>{t('today.nextDue',{when:relative(q.nextDueAt,clock)})}</p>}
+  </div><div className="card-art" aria-hidden="true"><span>Aa</span></div></div>
+  {canResume||available>0?<button className="primary" disabled={busy} onClick={()=>void start()}>{canResume?t('today.resume'):t('today.start')}</button>:
+   !data.library.words.length?<button className="primary" disabled={busy} onClick={()=>setEditor(null)}>{t('today.firstWord')}</button>:null}
+ </section>
+ {stats&&(data.library.words.length>0||reviewed>0)&&<div className="progress-info"><b>{t('today.reviewedCount',{count:fa(reviewed)})}</b></div>}
  {!stats&&<p className="error" role="alert">{t('today.clockWarning')}</p>}
  {!data.library.words.length&&<button className="quiet sample-button" disabled={busy} onClick={()=>{void(async()=>{if(await commit(d=>seedSamples(d)))notify(t('today.samplesAdded'))})()}}>{t('today.startSamples')}</button>}
  </>:<>

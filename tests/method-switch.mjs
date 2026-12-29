@@ -23,7 +23,7 @@ try{
    return message;
   };
   await page.goto(process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175');
-  await click('شروع با ۳ واژه نمونه');
+  await click('واژه‌های نمونه');
   await click('شروع مرور');
   await click('نمایش پاسخ');
   await page.locator('[data-grade=good]').waitFor();

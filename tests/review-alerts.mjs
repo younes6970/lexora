@@ -63,7 +63,7 @@ async function download(p){
 }
 try{
  const p=await setup();
- await click(p,'شروع با ۳ واژه نمونه');
+ await click(p,'واژه‌های نمونه');
  await open(p);
  await p.getByLabel('اعلان هنگام رسیدن زمان مرور کارت').check();
  await click(p,'ذخیره تنظیمات');

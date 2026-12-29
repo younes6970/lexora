@@ -8,8 +8,19 @@ const page=await context.newPage(),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 const url=process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175';
 try{
- await page.goto(url);await page.getByRole('heading',{name:'امروز، یه قدم جلوتر.'}).waitFor();
- await page.getByRole('button',{name:'شروع با ۳ واژه نمونه'}).click();
+ await page.goto(url);await page.getByRole('heading',{name:'امروز'}).waitFor();
+ const hero=page.locator('.hero');
+ const firstWord=hero.getByRole('button',{name:'اولین واژه‌ات را اضافه کن',exact:true});
+ await firstWord.click();
+ await page.locator('#term').waitFor();
+ await page.getByRole('button',{name:'بستن'}).click();
+ await firstWord.waitFor();
+ assert.equal(await page.locator('main [role=progressbar]').count(),0);
+ await page.getByRole('button',{name:'واژه‌های نمونه'}).click();
+ await hero.getByRole('heading',{name:'کارت برای مرور'}).waitFor();
+ assert.equal(await page.locator('main .small-action,main .hero-top,main .eyebrow,main .sub').count(),0);
+ assert.equal(await page.locator('main [role=progressbar]').count(),0);
+ assert.equal(await page.getByRole('button',{name:'واژه‌های نمونه'}).count(),0);
  await page.getByRole('button',{name:'شروع مرور'}).click();
  const flash=page.locator('.flash');await flash.waitFor();
  const rect=await page.locator('.review').boundingBox();assert.ok(rect&&Math.abs(rect.x)<1&&Math.abs(rect.width-390)<1,JSON.stringify(rect));
@@ -22,6 +33,7 @@ try{
  await page.locator('.flash').waitFor();
  const second=await page.locator('.term').textContent();assert.notEqual(first,second);
  await page.getByRole('button',{name:'توقف و ادامه بعداً'}).click();
+ await page.getByText('۱ کارت مرورشده امروز',{exact:true}).waitFor();
  await page.reload();await page.getByRole('button',{name:'ادامه تمرین'}).click();
  assert.equal(await page.locator('.term').textContent(),second);
  await page.getByRole('button',{name:'واگرد',exact:true}).click();
@@ -38,7 +50,7 @@ try{
  await page.evaluate(async()=>{if('serviceWorker' in navigator)await navigator.serviceWorker.ready});
  await page.reload();await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
  await context.setOffline(true);
- await page.reload();await page.getByRole('heading',{name:'امروز، یه قدم جلوتر.'}).waitFor();
+ await page.reload();await page.getByRole('heading',{name:'امروز'}).waitFor();
  await page.getByRole('button',{name:'واژه‌های من'}).click();await page.locator('#search').fill('notebook');await page.getByRole('button',{name:/Notebook/}).waitFor();
  // Backup export and import intentionally run while completely offline.
  await page.getByRole('button',{name:'تنظیمات'}).click();
@@ -81,6 +93,24 @@ try{
  await page.getByText('نسخه محلی قبلی بازگردانده شد.').waitFor();
  await page.getByRole('button',{name:'بستن'}).click();await page.getByText('واژه‌ای پیدا نشد.').waitFor();
  await context.setOffline(false);
+ assert.deepEqual(errors,[]);
+ // The no-ready-cards state is not a disabled start button or a false progress goal.
+ const rest=await browser.newContext({viewport:{width:320,height:740},isMobile:true,hasTouch:true,locale:'fa-IR'});
+ try{
+  const p=await rest.newPage();p.on('pageerror',e=>errors.push(e.message));
+  const click=name=>p.getByRole('button',{name,exact:true}).click();
+  await p.goto(url);await click('اولین واژه‌ات را اضافه کن');
+  await p.locator('#term').fill('Window');await p.locator('#meaning').fill('پنجره');await click('ذخیره واژه');
+  await click('تنظیمات');await p.locator('#new-limit').fill('1');await p.locator('input[value="sm2:1"]').check();
+  p.once('dialog',d=>d.accept());await click('ذخیره تنظیمات');
+  await click('شروع مرور');await click('نمایش پاسخ');await p.locator('[data-grade=good]').click();await click('بازگشت به امروز');
+  await p.getByRole('heading',{name:'مرورها تمام شد'}).waitFor();
+  await p.getByText(/^مرور بعدی /).waitFor();
+  assert.equal(await p.locator('main .hero button').count(),0);
+  assert.equal(await p.getByText('۱ کارت مرورشده امروز',{exact:true}).count(),1);
+  assert.equal(await p.locator('main [role=progressbar]').count(),0);
+  assert.ok(await p.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).direction==='rtl'));
+ }finally{await rest.close()}
  assert.deepEqual(errors,[]);
  console.log('Mobile Chromium smoke passed: real review, RTL bounds, hidden answer, pause/reload resume, undo, add/search persisted, offline app reopen, local JSON export/import/validation/confirmation/previous backup restoration. No page errors.');
 }finally{await browser.close()}

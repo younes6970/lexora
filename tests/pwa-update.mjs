@@ -24,7 +24,7 @@ try{
  const cdp=await ctx.newCDPSession(p);
 
  await p.goto(url);
- await p.getByText('شروع با ۳ واژه نمونه').click();
+ await p.getByText(/^(?:شروع با ۳ واژه نمونه|واژه‌های نمونه)$/).click();
  await p.locator('.hero button:enabled').waitFor();
  await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
  await p.reload();await p.waitForFunction(()=>navigator.serviceWorker.controller);
