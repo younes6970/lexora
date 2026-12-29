@@ -52,7 +52,7 @@ function WordEditor({categories,initialCategory,word,onClose,onSave,onDelete,bus
  }
  return <Sheet title={word?t('editor.edit'):t('common.newWord')} onClose={onClose} busy={busy} footer={<>
  <button form="word-form" type="submit" className="primary" disabled={busy||!english.trim()||!persian.trim()}>{t('editor.save')}</button>
- {word&&<button type="button" className="quiet danger" disabled={busy} onClick={()=>{if(window.confirm(t('editor.confirmDelete')))void onDelete(word.id)}}>{t('editor.delete')}</button>}
+ {word&&<button type="button" className="quiet danger" disabled={busy} onClick={()=>{if(window.confirm(t('editor.confirmDelete',{word:word.english})))void onDelete(word.id)}}>{t('editor.delete')}</button>}
  </>}>
  <form id="word-form" onSubmit={submit} onChange={e=>{if(!(e.target instanceof HTMLSelectElement))contentEdited.current=true}}>
  <label htmlFor="term">{t('editor.term')}</label><input id="term" placeholder={t('editor.termPlaceholder')} value={english} onChange={e=>setEnglish(e.target.value)} dir="ltr" required autoComplete="off" maxLength={120}/>

@@ -62,14 +62,22 @@ export function Vocabulary({data,save,busy,filter,onFilter,search,setSearch,onMa
  const en=normalizeAnswer(search,'en'),faSearch=normalizeAnswer(search,'fa');
  const filtered=scoped.filter(w=>!search.trim()||normalizeAnswer(w.english,'en').includes(en)||normalizeAnswer(w.persian,'fa').includes(faSearch));
  return <>
-  <div className="vocab-heading"><h1 className="title">{t('common.myWords')}</h1><button className="tool" onClick={()=>{setChosen(null);onManage()}}>{t('vocab.manageCategories')}</button></div>
+  <div className="vocab-heading">
+   <h1 className="title">{t('common.myWords')}</h1>
+   <button className="tool" onClick={()=>{setChosen(null);onManage()}}>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8h9"/></svg>
+    {t('vocab.manageCategories')}
+   </button>
+  </div>
+  <div className="vocab-search">
+   <div className="search-field">
+   <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+   <input aria-label={t('vocab.searchLabel')} id="search" type="search" className="search" placeholder={t('vocab.searchPlaceholder')} value={search} onChange={e=>setSearch(e.target.value)} autoComplete="off"/>
+   </div>
+   {categories.length>1&&<button className="tool" onClick={()=>{setChosen(chosen?null:[]);setTarget(categories.find(c=>c.id!==filter)?.id??FALLBACK_ID)}}>{chosen?t('common.cancel'):t('vocab.select')}</button>}
+  </div>
   <div className="category-filters" role="group" aria-label={t('categories.filter')}>
    {[{id:'',name:t('categories.all')},...categories].map(c=><button key={c.id} aria-pressed={filter===c.id} onClick={()=>{onFilter(c.id);setChosen(null)}}>{categoryName(c)}</button>)}
-  </div>
-  <p className="sub">{t('vocab.count.words',{count:fa(scoped.length)})}</p>
-  <div className="vocab-search">
-   <input aria-label={t('vocab.searchLabel')} id="search" type="search" className="search" placeholder={t('vocab.searchPlaceholder')} value={search} onChange={e=>setSearch(e.target.value)} autoComplete="off"/>
-   {categories.length>1&&<button className="tool" onClick={()=>{setChosen(chosen?null:[]);setTarget(categories.find(c=>c.id!==filter)?.id??FALLBACK_ID)}}>{chosen?t('common.cancel'):t('vocab.select')}</button>}
   </div>
   {chosen&&<div className="vocab-search">
    <CategorySelect categories={categories} label={t('categories.destination')} value={target} onChange={setTarget}/>
@@ -77,15 +85,18 @@ export function Vocabulary({data,save,busy,filter,onFilter,search,setSearch,onMa
     if(await save(d=>moveWords(d,chosen,target)))setChosen(null);
    }}>{t('vocab.move',{count:fa(chosen.length)})}</button>
   </div>}
+  <p className="sub vocab-count">{t('vocab.count.words',{count:fa(scoped.length)})}</p>
+  <div className="word-list">
   {filtered.map(w=>{
    const checked=selected.has(w.id);
    return <button className="word-row" key={w.id} aria-pressed={chosen?checked:undefined} onClick={()=>chosen?
     setChosen(checked?chosen.filter(id=>id!==w.id):[...chosen,w.id]):onEdit(w.id)}>
-    <span className="initial" dir="ltr">{chosen?(checked?'✓':'○'):w.english[0]?.toUpperCase()}</span>
+    {chosen&&<span className="initial" aria-hidden="true">{checked?'✓':''}</span>}
     <span className="word-body"><b lang="en" dir="ltr">{w.english}</b><small lang="fa" dir="rtl">{w.persian}</small>
      {!filter&&categories.length>1&&<small className="word-category" dir="auto">{names.get(membership[w.id]!)}</small>}</span>
    </button>
   })}
   {!filtered.length&&<p className="thin">{search?t('vocab.emptySearch'):t('vocab.empty')}</p>}
+  </div>
  </>;
 }

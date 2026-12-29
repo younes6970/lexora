@@ -66,7 +66,7 @@
     "editor.clozeAnswerPlaceholder": "improve",
     "editor.clozePlaceholder": "I want to ___ my English.",
     "editor.clozeRequired": "برای تمرین جای خالی، جمله و پاسخ هر دو ضروری هستند.",
-    "editor.confirmDelete": "واژه و تمام سابقه تمرین آن حذف شود؟",
+    "editor.confirmDelete": "واژهٔ «{word}» و تمام سابقهٔ تمرین آن حذف شود؟",
     "editor.confirmReset": "تغییر واژه، معنی یا پاسخ‌های جایگزین، سابقه تمرین این واژه را بازنشانی می‌کند. ادامه؟",
     "editor.delete": "حذف واژه",
     "editor.deleted": "واژه حذف شد",

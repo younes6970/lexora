@@ -98,7 +98,15 @@ try{
  assert.ok(saved.data.library.engine.events.length>0);
  await page.getByRole('button',{name:'بازگشت',exact:true}).click();
  await page.getByRole('button',{name:/Notebook/}).click();
- page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'حذف واژه'}).click();
+ const deleteButton=page.getByRole('button',{name:'حذف واژه'});
+ const confirmation=page.waitForEvent('dialog');
+ const deleting=deleteButton.click();
+ const prompt=await confirmation;
+ await prompt.dismiss();await deleting;
+ assert.equal(prompt.type(),'confirm');
+ assert.match(prompt.message(),/Notebook/);
+ assert.equal(await page.locator('#term').inputValue(),'Notebook');
+ page.once('dialog',d=>d.accept());await deleteButton.click();
  await page.getByText('واژه‌ای پیدا نشد.').waitFor();
  await page.getByRole('button',{name:'تنظیمات'}).click();await page.locator('.backup-pane summary').click();
  // Reject malformed JSON before any confirmation or local write.
