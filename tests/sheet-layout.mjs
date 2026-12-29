@@ -29,13 +29,13 @@ try{
   assert.equal(Math.round((await box(settings)).height),700);
   await p.locator('.backup-pane summary').click();
   await fixed(settings,'.settings-head','.settings-body','.settings-footer');
-  await p.locator('input[name=daily-limit][value="20"]').check();
+  await p.locator('input[name=daily-limit][value="75"]').check();
   await click('بازگشت');await settings.waitFor({state:'hidden'});
   await p.locator('#search').waitFor();
   await click('تنظیمات');assert.equal(await p.locator('input[name=daily-limit]:checked').inputValue(),'10');
-  await p.locator('input[name=daily-limit][value="20"]').check();
+  await p.locator('input[name=daily-limit][value="75"]').check();
   await click('ذخیره تنظیمات');await settings.waitFor({state:'hidden'});
-  await click('تنظیمات');assert.equal(await p.locator('input[name=daily-limit]:checked').inputValue(),'20');
+  await click('تنظیمات');assert.equal(await p.locator('input[name=daily-limit]:checked').inputValue(),'75');
   await click('بازگشت');await settings.waitFor({state:'hidden'});
   await click('افزودن واژه');await sheet.waitFor();
   assert.equal(await sheet.getByRole('button',{name:'بستن',exact:true}).count(),0);
@@ -84,7 +84,10 @@ try{
   await p.locator('#term').fill('Keyboard');await p.locator('#meaning').fill('صفحه‌کلید');
   // Wait for the visual viewport resize handler before measuring the footer.
   await p.waitForFunction(()=>document.querySelector('dialog.bottom-sheet')?.style.getPropertyValue('--layer-height')==='370px',null,{timeout:1000});
-  const footer=await box(sheet.locator('.sheet-footer'));assert.ok(footer.y+footer.height<=371);
+  // The visual-viewport listener can update the CSS variable before Chromium
+  // has completed layout. Wait for the actual footer bounds, not a stale CDP box.
+  await p.waitForFunction(()=>{const footer=document.querySelector('dialog.bottom-sheet .sheet-footer');return !!footer&&footer.getBoundingClientRect().bottom<=371},null,{timeout:1500});
+  assert.ok(await sheet.locator('.sheet-footer').evaluate(el=>el.getBoundingClientRect().bottom<=371));
   await click('ذخیره واژه');await sheet.waitFor({state:'hidden'});
   await p.locator('.word-row').filter({hasText:'Keyboard'}).waitFor();
   assert.deepEqual(errors,[]);

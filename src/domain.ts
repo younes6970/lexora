@@ -1,5 +1,5 @@
 import {FALLBACK_ID,initialOrganization,validateOrganization,type Organization} from './categories.ts';
-import {createCardSeeds,createLearningEngine,getPrompt,DEFAULT_POLICY,ENGINE_VERSION,SCHEDULER_VERSION,
+import {createCardSeeds,createLearningEngine,getPrompt,DEFAULT_POLICY,ENGINE_VERSION,SCHEDULER_VERSION,MAX_QUEUE_ITEMS,
  type Word,type CardSeed,type LearningEvent,type LearningPolicy,type LearningSnapshot,type ReviewEvent,type GradeName,type LearningEngine,type SchedulerId} from './lexora-learning-engine.ts';
 export type {Word,GradeName};
 export type Settings={reviewAlerts?:boolean;advancedGrades:boolean;reminderEnabled:boolean;reminderTime:string};
@@ -48,14 +48,16 @@ function freshOrder(d:LocalData,resume=true){
  }
  return order;
 }
-export function currentQueue(engine:LearningEngine,d:LocalData,at=nowISO()){return engine.buildQueue(snapshot(engine,d),at,50,freshOrder(d))}
+// The UI and session must see the full eligible queue, not the engine's
+// default 50-item preview. The engine still enforces the daily fresh budget.
+export function currentQueue(engine:LearningEngine,d:LocalData,at=nowISO()){return engine.buildQueue(snapshot(engine,d),at,MAX_QUEUE_ITEMS,freshOrder(d))}
 function withEvents(d:LocalData,s:LearningSnapshot):LocalData{return {...d,library:{...d.library,engine:{...d.library.engine,events:[...s.events]}}}}
 function nextSession(engine:LearningEngine,d:LocalData,s:LearningSnapshot,at:string,session:Session):Session{
- const next=engine.buildQueue(s,at,50,freshOrder(d,false)).items[0]?.card.seed.id??null;
+ const next=engine.buildQueue(s,at,1,freshOrder(d,false)).items[0]?.card.seed.id??null;
  return {...session,cardId:next,revealed:false,finished:!next};
 }
 export function startSession(engine:LearningEngine,d:LocalData,at=nowISO()):LocalData{
- const s=snapshot(engine,d), q=engine.buildQueue(s,at,50,freshOrder(d));
+ const s=snapshot(engine,d), q=engine.buildQueue(s,at,MAX_QUEUE_ITEMS,freshOrder(d));
  if(d.session){
   if(d.session.finished)return d;
   if(d.session.cardId&&q.items.some(x=>x.card.seed.id===d.session!.cardId))return d;
@@ -131,7 +133,7 @@ export function seedSamples(d:LocalData,at=nowISO()):LocalData{
  return samples.reduce((v,s)=>saveWord(v,{...s,id:uid()},at),d);
 }
 export function localCount(engine:LearningEngine,d:LocalData,at=nowISO()){
- const s=snapshot(engine,d),q=engine.buildQueue(s,at,50,freshOrder(d));
+ const s=snapshot(engine,d),q=engine.buildQueue(s,at,MAX_QUEUE_ITEMS,freshOrder(d));
  const date=new Intl.DateTimeFormat('en-CA',{timeZone:d.library.engine.policy.timezone,year:'numeric',month:'2-digit',day:'2-digit'});
  const day=date.format(new Date(at)), reviewed=new Set(s.activeReviews.filter(r=>date.format(new Date(r.event.at))===day).map(r=>r.event.cardId)).size;
  const learned=new Set(s.cards.filter(c=>c.schedule.phase==='review').map(c=>c.seed.wordId)).size;

@@ -18,7 +18,7 @@ try{
   await p.goto(process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175');
   await click('تنظیمات');await settings.waitFor();
   await p.context().setOffline(true);
-  await p.locator('input[name=daily-limit][value="20"]').check();
+  await p.locator('input[name=daily-limit][value="75"]').check();
   assert.ok(await radio('fsrs:7').isChecked());
   const cdp=await p.context().newCDPSession(p);
   for(const [index,[id,title,pattern]] of scenarios.entries()){
@@ -48,7 +48,7 @@ try{
    assert.ok(await settings.isVisible());
    assert.ok(await button.evaluate(el=>document.activeElement===el));
    assert.ok(await radio('fsrs:7').isChecked());
-   assert.equal(await p.locator('input[name=daily-limit]:checked').inputValue(),'20');
+   assert.equal(await p.locator('input[name=daily-limit]:checked').inputValue(),'75');
   }
   // An unsaved choice remains intact; just reading a different method does not choose or save it.
   await radio('sm2:1').check();

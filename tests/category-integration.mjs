@@ -96,14 +96,14 @@ try{
  await stale.goto(url);
  await click('تنظیمات',stale);
  await click('تنظیمات');
- await p.locator('input[name=daily-limit][value="20"]').check();
+ await p.locator('input[name=daily-limit][value="75"]').check();
  await click('ذخیره تنظیمات');
  await p.locator('.settings-page').waitFor({state:'hidden'});
  await stale.locator('input[name=daily-limit][value="30"]').check();
  await click('ذخیره تنظیمات',stale);
  await stale.getByText(/داده‌ها در پنجره دیگری/).waitFor();
  await p.reload();
- assert.equal((await exported()).data.library.engine.policy.newCardsPerDay,20);
+ assert.equal((await exported()).data.library.engine.policy.newCardsPerDay,75);
  assert.deepEqual(requests,[]);
  assert.deepEqual(errors,[]);
  console.log('Legacy migration, reviewed move, method roundtrip, cross-category due order, undo, safe deletion and tab conflict passed');

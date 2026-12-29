@@ -91,7 +91,7 @@ function BackupPane({data,busy,onReplace,onRestore,notify}:{data:LocalData;busy:
  {error&&<p role="alert" className="error">{error}</p>}
  </details>
 }
-const dailyLimitChoices:readonly number[]=[0,5,10,20,30];
+const dailyLimitChoices:readonly number[]=[0,5,10,30,75,100];
 function SettingsPage({data,onClose,onSave,onReplace,onRestore,notify,busy,onSavingChange,onMethodInfo}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId)=>Promise<void>;onReplace:(data:LocalData)=>Promise<boolean>;onRestore:()=>Promise<void>;notify:(s:string)=>void;busy:boolean;onSavingChange:(saving:boolean)=>void;onMethodInfo:(method:SchedulerId)=>void}){
  const [method,setMethod]=useState(data.library.engine.schedulerId);
  const [prefs,setPrefs]=useState(data.library.settings),[limit,setLimit]=useState(data.library.engine.policy.newCardsPerDay),[error,setError]=useState(''),[saving,setSaving]=useState(false);
@@ -132,9 +132,9 @@ function SettingsPage({data,onClose,onSave,onReplace,onRestore,notify,busy,onSav
  <fieldset id="new-limit" className="daily-limit" disabled={saving||busy} aria-describedby={limit===0?'new-limit-review-only':undefined}>
  <legend>{t('settings.newLimit')}</legend>
  <div className="limit-options">
- {dailyLimitChoices.map(value=><label key={value} className="limit-option">
+ {dailyLimitChoices.map(value=><label key={value} className={value===0?"limit-option limit-review-only":"limit-option"}>
   <input type="radio" name="daily-limit" value={value} checked={limit===value} aria-label={value===0?t('settings.newLimitZero'):t('settings.newLimitOption',{count:fa(value)})} onChange={()=>setLimit(value)}/>
-  <span>{fa(value)}</span>
+  <span>{value===0?t('settings.newLimitReviewOnlyLabel'):fa(value)}</span>
  </label>)}
  {legacyLimit!==null&&<label className="limit-option limit-legacy">
   <input type="radio" name="daily-limit" value={legacyLimit} checked={limit===legacyLimit} onChange={()=>setLimit(legacyLimit)}/>

@@ -9,6 +9,7 @@ export { SCHEDULER_VERSION } from './scheduler.ts';
 export type { StoredFSRSCard, StoredReviewLog } from './fsrs.ts';
 
 export const ENGINE_VERSION = '1.0.0' as const;
+export const MAX_QUEUE_ITEMS = 5000;
 export const KINDS = ['recognition', 'production', 'listening', 'context'] as const;
 export type CardKind = typeof KINDS[number];
 export type ISOInstant = string;
@@ -325,7 +326,7 @@ function bindScheduler<S extends SchedulerState, L, V extends Registered['versio
   function buildQueue(snapshot: LearningSnapshot<S, L>, now: ISOInstant, limit = 50, order?: FreshOrder): StudyQueue<S> {
     assertSnapshot(snapshot);
     const timestamp = ms(now);
-    nonnegativeInt(limit, 'queue limit', 5000);
+    nonnegativeInt(limit, 'queue limit', MAX_QUEUE_ITEMS);
     if (snapshot.events.length && ms(snapshot.events.at(-1)!.at) > timestamp) fail('Queue time predates journal');
     const recognition = new Map(snapshot.cards.filter(c => c.seed.kind === 'recognition').map(c => [c.seed.wordId, c.seed.id]));
     const cardToWord = new Map(snapshot.cards.map(c => [c.seed.id, c.seed.wordId]));
@@ -408,7 +409,7 @@ function bindScheduler<S extends SchedulerState, L, V extends Registered['versio
       if (scheduler.liveGrades && !scheduler.liveGrades.includes(event.rating))
         fail('Unsupported live grade for ' + scheduler.id);
       // The due/new queue is authoritative. Recompute after each review; don't reuse an old queue.
-      const queue = buildQueue(snapshot, event.at, 5000, order);
+      const queue = buildQueue(snapshot, event.at, MAX_QUEUE_ITEMS, order);
       if (!queue.items.some(i => i.card.seed.id === event.cardId)) fail('Card is not currently eligible for normal review');
     }
     return replay(snapshot.cards.map(c => c.seed), [...snapshot.events, event]);
