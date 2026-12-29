@@ -34,4 +34,6 @@ self.addEventListener('fetch',event=>{
  }
 });
 `);
-await writeFile('dist/sw.js',await readFile('scripts/alerts-sw.js'),{flag:'a'});
+const locale=JSON.parse(await readFile('src/locales/fa.json','utf8'));
+const alerts=(await readFile('scripts/alerts-sw.js','utf8')).replace('__LEXORA_REVIEW_BODY__',()=>JSON.stringify(locale.messages['alerts.reviewBody']));
+await writeFile('dist/sw.js',alerts,{flag:'a'});

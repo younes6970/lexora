@@ -1,3 +1,4 @@
+import {t,LocalizedError} from './i18n.ts';
 import {Capacitor} from '@capacitor/core';
 import {LocalNotifications as local} from '@capacitor/local-notifications';
 
@@ -6,18 +7,17 @@ import {replaceNativeReviews,reviewBase as base,upcoming} from './review-alerts.
 const native=Capacitor.isNativePlatform();
 const channelId='reviews';
 const sound=Capacitor.getPlatform()==='ios'?'default':undefined;
-const body='وقت مرور کارت‌هاست.';
-const denied='اجازهٔ اعلان داده نشد. در تنظیمات برنامه یا سایت، اعلان‌ها را مجاز کن.';
-const unsupported='اعلان در دسترس نیست. از HTTPS و در آیفون از نسخهٔ نصب‌شده روی صفحهٔ اصلی استفاده کن.';
+const body=t('alerts.reviewBody');
+const denied=t('alerts.denied');
 
 export async function prepareAlerts(){
  if(native){
-  if((await local.requestPermissions()).display!=='granted')throw Error(denied);
+  if((await local.requestPermissions()).display!=='granted')throw new LocalizedError('alerts.denied');
   if(Capacitor.getPlatform()==='android')
-   await local.createChannel({id:channelId,name:'مرور کارت‌ها',importance:5,vibration:true});
+   await local.createChannel({id:channelId,name:t('alerts.channel'),importance:5,vibration:true});
  }else{
-  if(!isSecureContext||!('Notification' in window))throw Error(unsupported);
-  if(await Notification.requestPermission()!=='granted')throw Error(denied);
+  if(!isSecureContext||!('Notification' in window))throw new LocalizedError('alerts.unsupported');
+  if(await Notification.requestPermission()!=='granted')throw new LocalizedError('alerts.denied');
  }
 }
 async function registration(){
@@ -31,8 +31,8 @@ async function display(message:string){
 }
 export async function testAlert(){
  await prepareAlerts();
- if(native)await local.schedule({notifications:[{id:base-1,title:'Lexora',body:'آزمایش اعلان مرور',sound,channelId}]});
- else await display('آزمایش اعلان مرور');
+ if(native)await local.schedule({notifications:[{id:base-1,title:'Lexora',body:t('alerts.testBody'),sound,channelId}]});
+ else await display(t('alerts.testBody'));
 }
 
 async function syncPush(times:readonly number[],enabled:boolean,stopped:()=>boolean){
@@ -95,7 +95,7 @@ export function watchAlerts(enabled:boolean,times:readonly number[],notify:(s:st
   if(ok){clearTimeout(timer);timer=undefined;return}
   arm();
   if(!warned){
-   notify(enabled?'زمان‌های جدید روی سرور تأیید نشدند. برای اعلان مرور برنامه را باز نگه دار.':'لغو اعلان سرور تأیید نشد. اتصال را بررسی کن.');
+   notify(enabled?t('alerts.syncFailed'):t('alerts.cancelFailed'));
    warned=true;
   }
   if(navigator.onLine!==false&&navigator.serviceWorker)retry=window.setTimeout(enqueue,delay);
@@ -104,7 +104,7 @@ export function watchAlerts(enabled:boolean,times:readonly number[],notify:(s:st
  let warned=false,delay=30_000;
  function enqueue(){
   clearTimeout(retry);
-  pending=pending.then(sync).catch(()=>{if(!stopped)notify('زمان‌بندی اعلان انجام نشد. مجوز اعلان را بررسی کن.')});
+  pending=pending.then(sync).catch(()=>{if(!stopped)notify(t('alerts.scheduleFailed'))});
  }
  if(!native){window.addEventListener('online',enqueue);window.addEventListener('offline',enqueue)}
  enqueue();

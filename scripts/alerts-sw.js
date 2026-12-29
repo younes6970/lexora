@@ -1,5 +1,5 @@
 ﻿self.addEventListener('push',e=>e.waitUntil(self.registration.showNotification('Lexora',{
- body:'وقت مرور کارت‌هاست.',icon:'/icon-192.png',tag:'review',renotify:true,silent:false
+ body:__LEXORA_REVIEW_BODY__,icon:'/icon-192.png',tag:'review',renotify:true,silent:false
 })));
 self.addEventListener('notificationclick',e=>{
  e.notification.close();

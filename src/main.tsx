@@ -4,7 +4,11 @@ import {Capacitor} from '@capacitor/core';
 import App from './App.tsx';
 import {version} from '../package.json';
 import {ensureLaunchProfile} from './storage.ts';
+import {t,uiLocale} from './i18n.ts';
 import './style.css';
+document.documentElement.lang=uiLocale.language;
+document.documentElement.dir=uiLocale.direction;
+document.title=t('app.title');
 // Optional local marker: storage failure must never block personal study.
 void ensureLaunchProfile(version).catch(()=>console.warn('Local launch profile unavailable.'));
 createRoot(document.getElementById('root')!).render(<App/>);
