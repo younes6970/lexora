@@ -9,6 +9,10 @@ page.on('pageerror',e=>errors.push(e.message));
 const url=process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175';
 try{
  await page.goto(url);await page.getByRole('heading',{name:'امروز'}).waitFor();
+ const navigation=page.getByRole('navigation');
+ assert.equal((await navigation.innerText()).trim(),'');
+ assert.equal(await navigation.locator('button[aria-label] svg[aria-hidden=true]').count(),3);
+ assert.equal(await navigation.locator('[aria-current=page]').count(),1);
  const hero=page.locator('.hero');
  const firstWord=hero.getByRole('button',{name:'اولین واژه‌ات را اضافه کن',exact:true});
  await firstWord.click();

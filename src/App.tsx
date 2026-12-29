@@ -24,8 +24,8 @@ function relative(at:string|null,now:string):string{
  if(minutes<1440)return t('time.hours',{count:fa(Math.ceil(minutes/60))});
  return t('time.days',{count:fa(Math.ceil(minutes/1440))});
 }
-type IconName='settings'|'home'|'words'|'speaker';
-function Icon({name}:{name:IconName}){return <svg aria-hidden="true" viewBox="0 0 24 24">{name==='settings'?<><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></>:name==='home'?<path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/>:name==='words'?<><rect x="4" y="3" width="13" height="17" rx="2"/><path d="M8 7h5m-5 4h5m5-4h2v14H7"/></>:<path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>}</svg>}
+type IconName='settings'|'home'|'words'|'speaker'|'plus';
+function Icon({name}:{name:IconName}){return <svg aria-hidden="true" viewBox="0 0 24 24">{name==='settings'?<><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></>:name==='home'?<path d="M3 10.7q0-1.5 1.2-2.4l6-4.8q1.8-1.4 3.6 0l6 4.8q1.2.9 1.2 2.4V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM10 16.5h4"/>:name==='words'?<><rect x="3" y="6.5" width="14" height="14.5" rx="3"/><path d="M7 3h10.5A3.5 3.5 0 0 1 21 6.5V17M7 12h6m-6 4h3"/></>:name==='plus'?<path d="M5 12h14M12 5v14"/>:<path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>}</svg>}
 function WordEditor({categories,initialCategory,word,onClose,onSave,onDelete,busy}:{categories:readonly Category[];initialCategory:string;word:Word|undefined;onClose:()=>void;onSave:(w:Word,reset:boolean,category:string)=>Promise<void>;onDelete:(id:string)=>Promise<void>;busy:boolean}){
  const [category,setCategory]=useState(initialCategory);
  const contentEdited=useRef(false);
@@ -243,7 +243,11 @@ export default function App(){
  <Vocabulary data={data} busy={busy} save={commit} filter={activeFilter} onFilter={setFilter}
   search={search} setSearch={setSearch} onManage={()=>setManaging(true)} onEdit={setEditor}/>
  </>}</main>
- <nav aria-label={t('nav.label')}><button className="tab" aria-current={tab==='today'?'page':'false'} onClick={()=>setTab('today')}><Icon name="home"/>{t('nav.today')}</button><div className="fabgroup"><button className="addfab" aria-label={t('nav.addWord')} onClick={()=>setEditor(null)}>+</button>{t('common.newWord')}</div><button className="tab" aria-current={tab==='words'?'page':'false'} onClick={()=>setTab('words')}><Icon name="words"/>{t('common.myWords')}</button></nav>
+ <nav aria-label={t('nav.label')}>
+  <button className="tab" aria-label={t('nav.today')} aria-current={tab==='today'?'page':'false'} onClick={()=>setTab('today')}><Icon name="home"/></button>
+  <button className="addfab" aria-label={t('nav.addWord')} onClick={()=>setEditor(null)}><Icon name="plus"/></button>
+  <button className="tab" aria-label={t('common.myWords')} aria-current={tab==='words'?'page':'false'} onClick={()=>setTab('words')}><Icon name="words"/></button>
+ </nav>
  </div>
  {reviewOpen&&hasSession&&<section className="review" aria-label={t('review.label')}>
  {session!.finished||!card||!prompt?<>
