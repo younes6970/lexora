@@ -8,7 +8,7 @@ test('Persian catalog is complete, nonempty and supports named interpolation',()
  assert.equal(uiLocale.direction,'rtl');
  assert.ok(Object.values(uiLocale.messages).every(value=>typeof value==='string'&&value.trim().length>0));
  assert.equal(t('time.minutes',{count:formatNumber(12)}),'حدود ۱۲ دقیقه دیگر');
- assert.equal(t('categories.moveUp',{name:'My {count}'}),'بالا بردن My {count}');
+ assert.equal(t('categories.drag',{name:'My {count}'}),'جابه‌جایی My {count}');
  assert.throws(()=>t('time.minutes'),/Missing translation parameter/);
  const alternative:MessageCatalog={...uiLocale.messages,'time.minutes':'{count} minutes later'};
  assert.equal(createTranslator(alternative)('time.minutes',{count:3}),'3 minutes later');

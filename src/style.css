@@ -55,9 +55,60 @@ header{padding-top:max(18px,env(safe-area-inset-top))}.review{padding-top:max(12
 .sheet .category-select{margin-top:6px}
 .vocab-search{margin:12px 0}
 .vocab-search .search,.category-form input{margin:0;min-width:0}
-.category-row{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.category-tools{margin-top:8px;flex-wrap:wrap}
-.category-tools .danger{color:#982540;background:#fff0f2}
+.category-page .settings-body { padding: 0 16px 20px; overflow-x: hidden; overflow-anchor: none }
+.category-page .thin { margin: 16px 6px 12px }
+.category-page .settings-head, .category-form { padding-inline: 16px }
+.category-form .tool[type=button] { padding-inline: 6px; background: transparent; color: var(--muted) }
+.category-form .tool:not([type=button]) { background: var(--purple); color: white }
+.category-list { display: grid; gap: 8px }
+.category-row {
+  display: flex;
+  align-items: center;
+  min-height: 62px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 4px;
+}
+.category-row strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 15px; padding: 6px 2px }
+.category-row[data-editing=true] { border-color: var(--purple) }
+.category-row button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--muted);
+  background: transparent;
+}
+.category-row button:active { background: var(--lavender) }
+.category-row svg { width: 20px; height: 20px }
+.category-tools { gap: 0 }
+.category-tools svg { stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round }
+.category-tools .danger { color: #a64b60 }
+.category-row .category-grip {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+  fill: currentColor;
+  color: #837b96;
+}
+.category-grip svg { pointer-events: none; width: 24px; height: 24px }
+.sorting { user-select: none; scroll-behavior: auto }
+.sorting .category-row { transition: transform 165ms cubic-bezier(.2,.8,.2,1) }
+.sorting .category-row.lifted {
+  position: relative;
+  z-index: 1;
+  transition: none;
+  will-change: transform;
+  border-color: #9c8dea;
+  box-shadow: 0 8px 20px #38287d24;
+}
+.lifted .category-grip { color: var(--purple); cursor: grabbing }
+@media (prefers-reduced-motion: reduce) {
+  .sorting .category-row { transition: none }
+}
 
 /* Vocabulary */
 .vocab-heading .title { font-size: clamp(22px, 6vw, 26px) }

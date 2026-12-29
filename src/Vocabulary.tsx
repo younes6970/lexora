@@ -1,6 +1,7 @@
 import {t,formatNumber} from './i18n.ts';
-import {useState} from 'react';
-import {Sheet} from './Sheet.tsx';
+import {useEffect,useRef,useState} from 'react';
+import {useLayerViewport} from './Sheet.tsx';
+import {useCategoryDrag} from './useCategoryDrag.ts';
 import {normalizeAnswer} from './lexora-learning-engine.ts';
 import {uid,type LocalData} from './domain.ts';
 import {createCategory,deleteCategory,FALLBACK_ID,moveWords,renameCategory,reorderCategory,type Category} from './categories.ts';
@@ -20,34 +21,67 @@ export function CategoryManager({data,save,busy,onClose}:Props&{onClose:()=>void
  const {categories}=data.library;
  const [name,setName]=useState(''),[editing,setEditing]=useState('');
  const reset=()=>{setName('');setEditing('')};
- return <Sheet title={t('common.manageCategories')} onClose={onClose} busy={busy} footer={
-  <form className="category-form" onSubmit={async e=>{
-   e.preventDefault();
-   if(!name.trim()||busy)return;
-   const id=editing||uid();
-   if(await save(d=>editing?renameCategory(d,id,name):createCategory(d,id,name)))reset();
-  }}>
-   <input id="category-name" aria-label={t('categories.name')} placeholder={t('categories.name')} required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/>
-   <button className="tool" disabled={busy||!name.trim()}>{editing?t('categories.saveName'):t('common.add')}</button>
-   {editing&&<button type="button" className="tool" onClick={reset}>{t('common.cancel')}</button>}
-  </form>}>
-  <p className="thin">{t('categories.priorityHint')}</p>
-  {categories.map((c,i)=><div className="category-row" key={c.id}>
-   <strong dir="auto">{categoryName(c)}</strong>
-   <div className="category-tools">
-    <button className="tool" aria-label={t('categories.moveUp',{name:categoryName(c)})} disabled={busy||i===0} onClick={()=>void save(d=>reorderCategory(d,c.id,i-1))}>↑</button>
-    <button className="tool" aria-label={t('categories.moveDown',{name:categoryName(c)})} disabled={busy||i===categories.length-1} onClick={()=>void save(d=>reorderCategory(d,c.id,i+1))}>↓</button>
-    {c.id!==FALLBACK_ID&&<>
-     <button className="tool" disabled={busy} onClick={()=>{setEditing(c.id);setName(c.name);document.getElementById('category-name')?.focus()}}>{t('categories.rename')}</button>
-     <button className="tool danger" disabled={busy} onClick={async()=>{
+ const page=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null),input=useRef<HTMLInputElement>(null);
+ useLayerViewport(page);
+ const drag=useCategoryDrag(categories,(id,index)=>save(d=>reorderCategory(d,id,index)));
+ useEffect(()=>{
+  const trigger=document.querySelector<HTMLButtonElement>('.vocab-heading .tool');
+  heading.current?.focus({preventScroll:true});
+  return ()=>trigger?.focus({preventScroll:true});
+ },[]);
+ useEffect(()=>{
+  // Saving can disable the focused button and move focus back to the document.
+  const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!busy&&!drag.cancel())onClose()};
+  window.addEventListener('keydown',escape);
+  return ()=>window.removeEventListener('keydown',escape);
+ },[busy,drag.cancel,onClose]);
+ return <section ref={page} className="app settings-page category-page" aria-labelledby="category-title">
+  <header className="settings-head">
+   <button className="icon" aria-label={t('common.back')} disabled={busy} onClick={onClose}>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+   </button>
+   <h1 id="category-title" ref={heading} tabIndex={-1}>{t('common.manageCategories')}</h1>
+  </header>
+  <div className="settings-body">
+   <p className="thin">{t('categories.priorityHint')}</p>
+   <span className="sr" id="drag-keys">{t('categories.dragKeys')}</span>
+   <span className="sr" role="status">{drag.position!==null?t('categories.position',{position:fa(drag.position+1),count:fa(categories.length)}):''}</span>
+   <div className="category-list">
+   {categories.map((c,i)=><div className="category-row" key={c.id} data-editing={editing===c.id}>
+    <button className="category-grip" aria-label={t('categories.drag',{name:categoryName(c)})} aria-describedby="drag-keys"
+     disabled={busy||categories.length===1} {...drag.handle(i)}>
+     <svg aria-hidden="true" viewBox="0 0 24 24">{[6,12,18].map(y=><g key={y}><circle cx="9" cy={y} r="1.6"/><circle cx="15" cy={y} r="1.6"/></g>)}</svg>
+    </button>
+    <strong dir="auto">{categoryName(c)}</strong>
+    {c.id!==FALLBACK_ID&&<div className="category-tools">
+     <button aria-label={t('categories.rename')} disabled={busy} onClick={()=>{setEditing(c.id);setName(c.name);input.current?.focus()}}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>
+     </button>
+     <button className="danger" aria-label={t('common.delete')} disabled={busy} onClick={async()=>{
       if(window.confirm(t('categories.confirmDelete',{name:categoryName(c),fallback:t('categories.uncategorized')}))){
        if(await save(d=>deleteCategory(d,c.id,true))&&editing===c.id)reset();
       }
-     }}>{t('common.delete')}</button>
-    </>}
+     }}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 13q0 2 2 2h8q2 0 2-2l1-13M10 10v7m4-7v7"/></svg>
+     </button>
+    </div>}
+   </div>)}
    </div>
-  </div>)}
- </Sheet>;
+  </div>
+  <form className="settings-footer category-form" onSubmit={async e=>{
+   e.preventDefault();
+   if(!name.trim()||busy)return;
+   const id=editing||uid();
+   if(await save(d=>editing?renameCategory(d,id,name):createCategory(d,id,name))){
+    if(!editing)requestAnimationFrame(()=>page.current?.querySelector('.category-row:last-child')?.scrollIntoView({block:'nearest'}));
+    reset();
+   }
+  }}>
+   <input ref={input} id="category-name" aria-label={t('categories.name')} placeholder={t('categories.name')} required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/>
+   <button className="tool" disabled={busy||!name.trim()}>{editing?t('categories.saveName'):t('common.add')}</button>
+   {editing&&<button type="button" className="tool" onClick={reset}>{t('common.cancel')}</button>}
+  </form>
+ </section>;
 }
 
 export function Vocabulary({data,save,busy,filter,onFilter,search,setSearch,onManage,onEdit}:Props&{

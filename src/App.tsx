@@ -226,7 +226,7 @@ export default function App(){
  const restoreBackup=async()=>{try{const backup=await loadBackup();if(!backup){notify(t('backup.noPrevious'));return}if(!window.confirm(t('backup.confirmPrevious')))return;
   const restored=withDeviceSettings(await validateLocal(backup.data),data);if(await commit(()=>restored,true))notify(t('backup.previousRestored'));
  }catch(e){notify(message(e))}};
- return <><div className="app" hidden={settings}>
+ return <><div className="app" hidden={settings||managing}>
  <header><button ref={settingsTrigger} className="icon" aria-label={t('common.settings')} onClick={()=>setSettings(true)}><Icon name="settings"/></button><div className="brand">lexora<span>.</span></div></header>
  <main>{tab==='today'?<>
  <h1 className="title">{t('today.title')}</h1>

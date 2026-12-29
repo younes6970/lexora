@@ -26,9 +26,25 @@ try{
    await click('افزودن');
    await p.locator('.category-row strong').getByText(name,{exact:true}).waitFor();
   }
-  await click('بالا بردن سفر');
+  const grip=p.getByRole('button',{name:'جابه‌جایی سفر'});
+  const touch=await p.context().newCDPSession(p);
+  const drag=async end=>{
+   const {x,y}=await grip.boundingBox();
+   const send=(type,dy)=>touch.send('Input.dispatchTouchEvent',{type,touchPoints:dy===null?[]:[{x:x+22,y:y+22+dy}]});
+   await send('touchStart',0);
+   await send('touchMove',-70);
+   await p.locator('.category-row.lifted').waitFor();
+   await send(end,null);
+   await p.locator('.category-row.lifted').waitFor({state:'detached'});
+  };
+  await drag('touchCancel');
+  assert.equal(await p.locator('.category-row strong').nth(2).innerText(),'سفر');
+  await drag('touchEnd');
   await p.waitForFunction(()=>document.querySelectorAll('.category-row strong')[1]?.textContent==='سفر');
-  await p.locator('.category-row').filter({hasText:'سفر'}).getByText('تغییر نام').click();
+  await grip.focus();
+  await p.keyboard.press('Space');await p.keyboard.press('ArrowDown');await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.category-row strong').nth(1).innerText(),'سفر');
+  await p.locator('.category-row').filter({hasText:'سفر'}).getByRole('button',{name:'تغییر نام'}).click();
   await p.locator('#category-name').fill('سفرها');
   await click('ذخیره نام');
   await p.getByText('سفرها',{exact:true}).last().waitFor();

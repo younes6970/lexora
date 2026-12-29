@@ -59,16 +59,26 @@ try{
   await p.locator('#term').fill('Saved');await p.locator('#meaning').fill('ذخیره');
   await click('ذخیره واژه');await sheet.waitFor({state:'hidden'});
   await p.locator('.word-row').filter({hasText:'Saved'}).waitFor();
-  await click('دسته‌ها');await sheet.waitFor();
+  const categories=p.locator('.category-page');
+  await click('دسته‌ها');await categories.waitFor();
+  assert.equal(await sheet.count(),0);
+  assert.equal(await p.locator('nav').isVisible(),false);
   for(let i=0;i<8;i++){
    await p.locator('#category-name').fill('دسته '+i);
    await click('افزودن');await p.locator('.category-row strong').getByText('دسته '+i,{exact:true}).waitFor();
   }
-  await fixed(sheet,'.sheet-head','.sheet-body','.sheet-footer');
-  // Backdrop taps never submit and must work even when the list is long.
-  await p.touchscreen.tap(Math.floor(width/2),4);await sheet.waitFor({state:'hidden'});
-  await click('دسته‌ها');await sheet.waitFor();
-  await p.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+  await fixed(categories,'.settings-head','.settings-body','.settings-footer');
+  const last=await box(categories.locator('.category-grip').last());
+  const body=categories.locator('.settings-body');
+  await p.mouse.move(last.x+22,last.y+22);await p.mouse.down();
+  await p.mouse.move(last.x+22,(await box(body)).y+6,{steps:6});
+  await p.waitForFunction(()=>document.querySelector('.category-page .settings-body').scrollTop===0);
+  await p.mouse.up();
+  await categories.locator('.category-row').first().getByText('دسته 7',{exact:true}).waitFor();
+  await click('بازگشت');await categories.waitFor({state:'hidden'});
+  await click('دسته‌ها');await categories.waitFor();
+  assert.equal(await categories.locator('.category-row strong').first().innerText(),'دسته 7');
+  await p.keyboard.press('Escape');await categories.waitFor({state:'hidden'});
   await click('افزودن واژه');await sheet.waitFor();
   await p.setViewportSize({width,height:370});
   await p.locator('#term').fill('Keyboard');await p.locator('#meaning').fill('صفحه‌کلید');
