@@ -12,14 +12,14 @@ try{
    if(os==='android')window.androidBridge={};
    else window.webkit={messageHandlers:{bridge:{}}};
    const methods={App:['addListener','removeListener','minimizeApp'],DeviceSpeech:['speak'],
-    LocalNotifications:['requestPermissions','createChannel','schedule','getPending','cancel']};
+    LocalNotifications:['checkPermissions','requestPermissions','createChannel','schedule','getPending','cancel']};
    window.calls=[];
    window.Capacitor={
     PluginHeaders:Object.entries(methods).map(([name,names])=>({name,methods:names.map(name=>({name,rtype:name==='addListener'?'callback':'promise'}))})),
     nativeCallback(plugin,name,options,callback){window.back=callback;return 'listener'},
     async nativePromise(plugin,name,options){
      window.calls.push({plugin,name,options});
-     if(name==='requestPermissions')return {display:window.allow?'granted':'denied'};
+     if(name==='requestPermissions'||name==='checkPermissions')return {display:window.allow?'granted':'denied'};
      if(name==='getPending')return {notifications:[]};
     }
    };
@@ -29,6 +29,17 @@ try{
   const click=name=>page.getByRole('button',{name,exact:true}).click();
   await page.goto(process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175');
   await click('تنظیمات');
+  assert.equal(await page.locator('#reminder-time,#settings-alert-permission-hint,#settings-web-push-hint').count(),0);
+  assert.equal(await page.locator('.settings-tests[open]').count(),0);
+  const reminder=page.getByLabel('یادآوری روزانه',{exact:true});
+  await reminder.check();await page.locator('#reminder-time').waitFor();
+  await page.locator('#reminder-time').fill('21:15');
+  await page.locator('#settings-alert-permission-hint').waitFor();
+  assert.equal(await page.locator('#settings-web-push-hint').count(),0);
+  await reminder.uncheck();assert.equal(await page.locator('#reminder-time,#settings-alert-permission-hint').count(),0);
+  await reminder.check();assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
+  await reminder.uncheck();
+  await page.locator('.settings-tests summary').click();
   await click('آزمایش اعلان');
   await page.getByRole('alert').waitFor();
   assert.ok(await page.evaluate(()=>!window.calls.some(c=>c.name==='schedule')));
@@ -37,6 +48,16 @@ try{
   await page.waitForFunction(()=>window.calls.some(c=>c.name==='schedule'));
   await click('پخش تلفظ');
   await page.waitForFunction(()=>window.spoken==='Hello'||window.calls.some(c=>c.name==='speak'&&c.options.term==='Hello'));
+  // Scheduling and disabling a real saved preference must not erase the selected time.
+  await reminder.check();assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
+  await click('ذخیره تنظیمات');await page.locator('dialog').waitFor({state:'hidden'});
+  assert.ok(await page.evaluate(()=>window.calls.some(c=>c.name==='schedule'&&c.options.notifications?.some(n=>n.id===77101&&n.schedule.on.hour===21&&n.schedule.on.minute===15))));
+  await click('تنظیمات');assert.ok(await reminder.isChecked());assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
+  const cancels=await page.evaluate(()=>window.calls.filter(c=>c.name==='cancel'&&c.options.notifications?.some(n=>n.id===77101)).length);
+  await reminder.uncheck();await click('ذخیره تنظیمات');await page.locator('dialog').waitFor({state:'hidden'});
+  assert.ok(await page.evaluate(before=>window.calls.filter(c=>c.name==='cancel'&&c.options.notifications?.some(n=>n.id===77101)).length>before,cancels));
+  await click('تنظیمات');assert.equal(await page.locator('#reminder-time').count(),0);
+  await reminder.check();assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
   await page.evaluate(()=>window.back());
   await page.locator('dialog').waitFor({state:'hidden'});
   await click('واژه‌های من');

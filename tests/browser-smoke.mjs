@@ -66,6 +66,11 @@ try{
  await page.getByRole('button',{name:'واژه‌های من'}).click();await page.locator('#search').fill('notebook');await page.getByRole('button',{name:/Notebook/}).waitFor();
  // Backup export and import intentionally run while completely offline.
  await page.getByRole('button',{name:'تنظیمات'}).click();
+ await page.getByText('FSRS-7 (پیشنهادی)',{exact:true}).waitFor();
+ assert.equal(await page.locator('#settings-alert-permission-hint,#settings-web-push-hint,#reminder-time').count(),0);
+ assert.equal(await page.locator('.settings-tests[open]').count(),0);
+ assert.ok(!(await page.getByRole('button',{name:'آزمایش اعلان'}).isVisible()));
+ await page.locator('.settings-tests summary').click();
  await page.evaluate(()=>{
   speechSynthesis.getVoices=()=>[];
   speechSynthesis.speak=u=>{window.spoken=[u.text,u.lang]};
@@ -78,7 +83,7 @@ try{
  await page.waitForFunction(()=>window.alertTest);
  assert.deepEqual(await page.evaluate(()=>window.alertTest),['Lexora',false]);
  await page.locator('.backup-pane summary').click();
- const dlPromise=page.waitForEvent('download');await page.getByRole('button',{name:'خروجی فایل JSON'}).click();
+ const dlPromise=page.waitForEvent('download');await page.getByRole('button',{name:'ذخیره پشتیبان'}).click();
  const download=await dlPromise;assert.equal(download.suggestedFilename(),'lexora-backup.json');
  const bytes=await readFile(await download.path());const saved=JSON.parse(bytes.toString('utf8'));
  assert.equal(saved.format,'lexora-backup');assert.ok(saved.data.library.words.some(w=>w.english==='Notebook'));
@@ -101,7 +106,7 @@ try{
  await page.getByRole('button',{name:/Notebook/}).waitFor();
  // Previous-state retention: return to the deleted-word state on explicit restore.
  await page.getByRole('button',{name:'تنظیمات'}).click();await page.locator('.backup-pane summary').click();
- page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'بازگردانی نسخه محلی قبلی'}).click();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'بازیابی نسخه قبلی'}).click();
  await page.getByText('نسخه محلی قبلی بازگردانده شد.').waitFor();
  await page.getByRole('button',{name:'بستن'}).click();await page.getByText('واژه‌ای پیدا نشد.').waitFor();
  await context.setOffline(false);

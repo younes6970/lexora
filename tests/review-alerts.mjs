@@ -56,7 +56,7 @@ async function download(p){
  await open(p);
  await p.locator('.backup-pane summary').click();
  const got=p.waitForEvent('download');
- await click(p,'خروجی فایل JSON');
+ await click(p,'ذخیره پشتیبان');
  const json=JSON.parse(await readFile(await (await got).path(),'utf8'));
  await click(p,'بستن');
  return json;
@@ -65,7 +65,13 @@ try{
  const p=await setup();
  await click(p,'واژه‌های نمونه');
  await open(p);
- await p.getByLabel('اعلان هنگام رسیدن زمان مرور کارت').check();
+ assert.equal(await p.locator('#settings-alert-permission-hint,#settings-web-push-hint').count(),0);
+ await p.getByLabel('اعلان زمان مرور').check();
+ await p.locator('#settings-alert-permission-hint').waitFor();
+ assert.match(await p.locator('#settings-web-push-hint').innerText(),/زمان‌های مرور و اشتراک اعلان به سرور Web Push ارسال می‌شود/);
+ await p.getByLabel('اعلان زمان مرور').uncheck();
+ assert.equal(await p.locator('#settings-alert-permission-hint,#settings-web-push-hint').count(),0);
+ await p.getByLabel('اعلان زمان مرور').check();
  await click(p,'ذخیره تنظیمات');
  await schedule(p,[]);
  await answer(p,/۱۰ دقیقه/);

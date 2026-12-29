@@ -20,7 +20,7 @@ const openBackup=async()=>{await click('تنظیمات');await p.locator('.backu
 async function exported(){
  await openBackup();
  const download=p.waitForEvent('download');
- await click('خروجی فایل JSON');
+ await click('ذخیره پشتیبان');
  const saved=JSON.parse(await readFile(await (await download).path(),'utf8'));
  await close();
  return saved;

@@ -42,7 +42,7 @@ try{
   await page.locator('.meaning').waitFor();
   await pause();
   await open();
-  await page.getByLabel(/چهار درجه/).check();
+  await page.getByLabel(/۴ گزینه پاسخ/).check();
   await radio('sm2:1').check();
   assert.match(await confirm(true),/جلسه/);
   for(const [id,count] of [['sm2:1',4],['leitner:1',2],['fsrs:7',4]]){

@@ -122,13 +122,15 @@ function SettingsSheet({data,onClose,onSave,onReplace,onRestore,notify,busy}:{da
  <label htmlFor="new-limit">{t('settings.newLimit')}</label><input id="new-limit" type="number" min={0} max={100} value={limit} onChange={e=>setLimit(Number(e.target.value))} required/>
  {method==='leitner:1'?<p className="thin">{t('settings.leitnerGrades')}</p>:
  <label className="check-label"><input type="checkbox" checked={prefs.advancedGrades} onChange={e=>setPrefs(v=>({...v,advancedGrades:e.target.checked}))}/> {t('settings.advancedGrades')}</label>}
- <label className="check-label"><input type="checkbox" checked={!!prefs.reviewAlerts} onChange={e=>setPrefs({...prefs,reviewAlerts:e.target.checked})}/> {t('settings.reviewAlerts')}</label>
- <p className="thin">{t('settings.alertPermissionHint')}</p>
- {!native&&<p className="thin">{t('settings.webPushHint')}</p>}
- <button type="button" className="secondary" onClick={()=>void testAlert().catch(e=>setError(message(e)))}>{t('settings.testAlert')}</button>
- <div>{t('settings.testSpeech')} <Speak term="Hello" notify={setError}/></div>
- {native&&<label className="check-label"><input type="checkbox" checked={native&&prefs.reminderEnabled} onChange={e=>setPrefs(v=>({...v,reminderEnabled:e.target.checked}))}/> {t('settings.dailyReminder')}</label>}
- {native?<><label htmlFor="reminder-time">{t('settings.reminderTime')}</label><input id="reminder-time" type="time" value={prefs.reminderTime} onChange={e=>setPrefs(v=>({...v,reminderTime:e.target.value}))}/></>:null}
+ <label className="check-label"><input type="checkbox" checked={!!prefs.reviewAlerts} aria-describedby={prefs.reviewAlerts?(native?'settings-alert-permission-hint':'settings-alert-permission-hint settings-web-push-hint'):undefined} onChange={e=>setPrefs({...prefs,reviewAlerts:e.target.checked})}/> {t('settings.reviewAlerts')}</label>
+ {native&&<label className="check-label"><input type="checkbox" checked={prefs.reminderEnabled} aria-describedby={prefs.reminderEnabled?'settings-alert-permission-hint':undefined} onChange={e=>setPrefs(v=>({...v,reminderEnabled:e.target.checked}))}/> {t('settings.dailyReminder')}</label>}
+ {native&&prefs.reminderEnabled&&<><label htmlFor="reminder-time">{t('settings.reminderTime')}</label><input id="reminder-time" type="time" value={prefs.reminderTime} onChange={e=>setPrefs(v=>({...v,reminderTime:e.target.value}))}/></>}
+ {(prefs.reviewAlerts||(native&&prefs.reminderEnabled))&&<p id="settings-alert-permission-hint" className="thin">{t('settings.alertPermissionHint')}</p>}
+ {!native&&prefs.reviewAlerts&&<p id="settings-web-push-hint" className="thin">{t('settings.webPushHint')}</p>}
+ <details className="settings-tests"><summary>{t('settings.tests')}</summary>
+  <button type="button" className="secondary" onClick={()=>void testAlert().catch(e=>setError(message(e)))}>{t('settings.testAlert')}</button>
+  <div>{t('settings.testSpeech')} <Speak term="Hello" notify={setError}/></div>
+ </details>
  {error&&<p role="alert" className="error">{error}</p>}
  <button className="primary" type="submit" disabled={busy||saving}>{t('settings.save')}</button>
  </form>
