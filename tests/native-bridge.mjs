@@ -29,6 +29,13 @@ try{
   const click=name=>page.getByRole('button',{name,exact:true}).click();
   await page.goto(process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175');
   await click('تنظیمات');
+  const info=page.getByRole('button',{name:'درباره روش FSRS-7 (پیشنهادی)',exact:true});
+  await info.click();
+  await page.locator('dialog.bottom-sheet').waitFor();
+  await page.evaluate(()=>window.back());
+  await page.locator('dialog.bottom-sheet').waitFor({state:'hidden'});
+  assert.ok(await page.locator('.settings-page').isVisible());
+  assert.ok(await info.evaluate(el=>document.activeElement===el));
   assert.equal(await page.locator('#reminder-time,#settings-alert-permission-hint,#settings-web-push-hint').count(),0);
   assert.equal(await page.locator('.settings-tests[open]').count(),0);
   const reminder=page.getByLabel('یادآوری روزانه',{exact:true});

@@ -94,7 +94,7 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
   accent-color: var(--purple);
   cursor: pointer;
 }
-:is(.sheet, .settings-page) .check-label, .methods .method {
+:is(.sheet, .settings-page) .check-label, .methods .method-choice {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -104,10 +104,36 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
   cursor: pointer;
 }
 .methods .method {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-height: var(--control-height);
   margin: 6px 0;
-  padding: 10px 12px;
+  padding: 0 4px 0 0;
   border: 1px solid var(--line);
   border-radius: var(--control-radius);
 }
 .method small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 3px }
 .method:has(:checked) { background: #f6f4ff; border-color: #9686e6 }
+
+.methods .method-choice {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 8px;
+  overflow-wrap: anywhere;
+}
+.method-info {
+  flex: none;
+  align-self: stretch;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--purple);
+  border-radius: var(--control-radius);
+}
+.method-info svg { width: 22px; height: 22px }
+.method-info:enabled:active { background: var(--lavender) }

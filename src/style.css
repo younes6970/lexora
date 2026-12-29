@@ -171,3 +171,15 @@ header{padding-top:max(18px,env(safe-area-inset-top))}.review{padding-top:max(12
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+
+/* Read-only method guide: a comfortable reading area, with the shared sheet header. */
+.method-guide { padding: 4px 0 max(12px,env(safe-area-inset-bottom)); font-size: 15px; line-height: 1.95; overflow-wrap: anywhere }
+.method-guide h3 { margin: 0 0 6px; font-size: 16px; line-height: 1.65 }
+.method-guide p { margin: 0 }
+.method-guide>section { margin-top: 20px }
+.method-guide-intro { color: var(--ink); font-weight: 500 }
+.method-guide-example { padding: 14px; background: #f6f4ff; border: 1px solid var(--lavender); border-radius: 16px }
+.method-guide-example h3 { color: var(--purple) }
+.method-guide-note { padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted) }
+.method-guide-note h3 { font-size: 14px; color: var(--ink) }

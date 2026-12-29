@@ -29,7 +29,7 @@ export function Sheet({children,footer,onClose,title,busy=false}:{children:React
  },[]);
  const reset=()=>{drag.current=null;ref.current?.classList.remove('dragging');ref.current?.style.removeProperty('--drag-y')};
  const begin=(e:PointerEvent<HTMLDivElement>)=>{
-  if(busy||!e.isPrimary||e.button!==0)return;
+  if(busy||outside.current||!e.isPrimary||e.button!==0)return;
   entrance.current?.cancel();
   drag.current={id:e.pointerId,x:e.clientX,y:e.clientY};
   e.currentTarget.setPointerCapture(e.pointerId);
@@ -47,14 +47,15 @@ export function Sheet({children,footer,onClose,title,busy=false}:{children:React
   if(!busy&&dy>=70&&dy>Math.abs(dx))onClose();
  };
  const isOutside=(e:PointerEvent<HTMLDialogElement>)=>{
-  if(e.target!==e.currentTarget)return false;
+  // Touch hit-testing may retarget a backdrop tap near a rounded edge to the header.
   const r=e.currentTarget.getBoundingClientRect();
   return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;
  };
  return <dialog ref={ref} className="bottom-sheet" aria-label={title}
   onCancel={e=>{e.preventDefault();if(!busy)onClose()}}
-  onPointerDown={e=>{outside.current=isOutside(e)}}
-  onPointerUp={e=>{const dismiss=outside.current&&isOutside(e);outside.current=false;if(dismiss&&!busy)onClose()}}
+  onPointerDownCapture={e=>{outside.current=isOutside(e)}}
+  onPointerUp={e=>{outside.current=outside.current&&isOutside(e)}}
+  onClickCapture={e=>{const dismiss=outside.current;outside.current=false;if(dismiss){e.preventDefault();e.stopPropagation();if(!busy)onClose()}}}
   onPointerCancel={()=>{outside.current=false}}>
   <div className="sheet">
    <div className="sheet-head" onPointerDown={begin} onPointerMove={move} onPointerUp={end} onPointerCancel={reset} onLostPointerCapture={reset}>

@@ -1,6 +1,7 @@
 import {t,formatNumber,uiMessage,LocalizedError} from './i18n.ts';
 import {CategoryManager,CategorySelect,Vocabulary} from './Vocabulary.tsx';
 import {Sheet,useLayerViewport} from './Sheet.tsx';
+import {MethodInfo,methods} from './MethodInfo.tsx';
 import {FALLBACK_ID,moveWords,type Category} from './categories.ts';
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'react';
 import {Capacitor,registerPlugin} from '@capacitor/core';
@@ -90,12 +91,7 @@ function BackupPane({data,busy,onReplace,onRestore,notify}:{data:LocalData;busy:
  {error&&<p role="alert" className="error">{error}</p>}
  </details>
 }
-const methods = [
- {id:'fsrs:7',title:t('settings.fsrs.title'),hint:t('settings.fsrs.hint')},
- {id:'sm2:1',title:t('settings.sm2.title'),hint:t('settings.sm2.hint')},
- {id:'leitner:1',title:t('settings.leitner.title'),hint:t('settings.leitner.hint')},
-] as const;
-function SettingsPage({data,onClose,onSave,onReplace,onRestore,notify,busy,onSavingChange}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId)=>Promise<void>;onReplace:(data:LocalData)=>Promise<boolean>;onRestore:()=>Promise<void>;notify:(s:string)=>void;busy:boolean;onSavingChange:(saving:boolean)=>void}){
+function SettingsPage({data,onClose,onSave,onReplace,onRestore,notify,busy,onSavingChange,onMethodInfo}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId)=>Promise<void>;onReplace:(data:LocalData)=>Promise<boolean>;onRestore:()=>Promise<void>;notify:(s:string)=>void;busy:boolean;onSavingChange:(saving:boolean)=>void;onMethodInfo:(method:SchedulerId)=>void}){
  const [method,setMethod]=useState(data.library.engine.schedulerId);
  const [prefs,setPrefs]=useState(data.library.settings),[limit,setLimit]=useState(data.library.engine.policy.newCardsPerDay),[error,setError]=useState(''),[saving,setSaving]=useState(false);
  const native=Capacitor.isNativePlatform();
@@ -122,9 +118,13 @@ function SettingsPage({data,onClose,onSave,onReplace,onRestore,notify,busy,onSav
  <form id="settings-form" onSubmit={handle}>
  <fieldset className="methods" disabled={saving||busy}>
  <legend>{t('settings.method')}</legend>
- {methods.map(({id,title,hint})=><label key={id} className="method">
- <input type="radio" name="scheduler" value={id} checked={method===id} onChange={()=>setMethod(id)}/>
- <span><strong>{title}</strong><small>{hint}</small></span></label>)}
+ {methods.map(({id,title,hint})=><div key={id} className="method">
+ <label className="method-choice"><input type="radio" name="scheduler" value={id} checked={method===id} onChange={()=>setMethod(id)}/>
+ <span><strong>{title}</strong><small>{hint}</small></span></label>
+ <button type="button" className="method-info" aria-haspopup="dialog" aria-label={t('settings.methodInfo.open',{method:title})}
+  onClick={e=>{e.currentTarget.focus({preventScroll:true});onMethodInfo(id)}}>
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r=".7" fill="currentColor" stroke="none"/></svg>
+ </button></div>)}
  </fieldset>
  <label htmlFor="new-limit">{t('settings.newLimit')}</label><input id="new-limit" type="number" min={0} max={100} value={limit} onChange={e=>setLimit(Number(e.target.value))} required/>
  {method==='leitner:1'?<p className="thin">{t('settings.leitnerGrades')}</p>:
@@ -167,6 +167,7 @@ function Speak({term,notify}:{term:string;notify:(s:string)=>void}){
 export default function App(){
  const [filter,setFilter]=useState(''),[managing,setManaging]=useState(false);
  const [record,setRecord]=useState<RecordData|null>(null),[engine,setEngine]=useState<LearningEngine|null>(null),[fatal,setFatal]=useState(''),[tab,setTab]=useState<'today'|'words'>('today'),[editor,setEditor]=useState<string|null|undefined>(undefined),[settings,setSettings]=useState(false),[settingsSaving,setSettingsSaving]=useState(false),[reviewOpen,setReviewOpen]=useState(false),[search,setSearch]=useState(''),[toast,setToast]=useState(''),[busy,setBusy]=useState(false),[clock,setClock]=useState(nowISO);
+ const [methodInfo,setMethodInfo]=useState<SchedulerId|null>(null);
  const recordRef=useRef<RecordData|null>(null),engineRef=useRef<LearningEngine|null>(null),lock=useRef(false),toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const settingsTrigger=useRef<HTMLButtonElement>(null);
  const hadSettings=useRef(false);
@@ -177,9 +178,9 @@ export default function App(){
  }catch(e){if(mounted)setFatal(message(e))}})();return()=>{mounted=false}},[]);
  useEffect(()=>{const timer=setInterval(()=>setClock(nowISO()),20_000);const refresh=()=>setClock(nowISO());window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}},[]);
  useEffect(()=>{if(!Capacitor.isNativePlatform())return;let remove:undefined|(()=>void);let cancelled=false;
-  void NativeApp.addListener('backButton',()=>{if(busy||settingsSaving)return;if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(settings)setSettings(false);else if(reviewOpen){setReviewOpen(false);setTab('today')}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
+  void NativeApp.addListener('backButton',()=>{if(busy||settingsSaving)return;if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(methodInfo!==null)setMethodInfo(null);else if(settings)setSettings(false);else if(reviewOpen){setReviewOpen(false);setTab('today')}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
   return()=>{cancelled=true;remove?.()};
- },[editor,managing,settings,reviewOpen,tab,busy,settingsSaving]);
+ },[editor,managing,settings,reviewOpen,tab,busy,settingsSaving,methodInfo]);
  async function commit(change:(d:LocalData,e:LearningEngine)=>LocalData,backup=false):Promise<boolean>{
   if(lock.current||!recordRef.current||!engineRef.current)return false;
   lock.current=true;setBusy(true);
@@ -277,12 +278,13 @@ export default function App(){
    const saved=w===selectedWord?d:saveWord(d,w,nowISO(),reset);
    return saved.library.membership[w.id]===category?saved:moveWords(saved,[w.id],category);
   })){setEditor(undefined);notify(t('editor.saved'))}else throw new LocalizedError('editor.saveFailed')} } onDelete={async id=>{if(await commit(d=>deleteWord(d,id))){setEditor(undefined);notify(t('editor.deleted'))}}}/>}
- {settings&&<SettingsPage onSavingChange={setSettingsSaving} key={record.revision} data={data} busy={busy} notify={notify} onClose={()=>setSettings(false)} onReplace={backupReplace} onRestore={restoreBackup} onSave={async(prefs,limit,method)=>{
+ {settings&&<SettingsPage onMethodInfo={setMethodInfo} onSavingChange={setSettingsSaving} key={record.revision} data={data} busy={busy} notify={notify} onClose={()=>setSettings(false)} onReplace={backupReplace} onRestore={restoreBackup} onSave={async(prefs,limit,method)=>{
   if(await commit(d=>{
    if(d!==data)throw new LocalizedError('settings.changed');
    return applyPreferences(d,prefs,limit,method);
   })){setSettings(false);notify(t('settings.saved'))}else throw new LocalizedError('settings.saveFailed');
  }}/>}
+ {settings&&methodInfo!==null&&<MethodInfo method={methodInfo} onClose={()=>setMethodInfo(null)}/>}
  {toast&&<div className={'toast '+(reviewOpen?'review-toast':'')} role="status">{toast}</div>}
  </>;
 }
