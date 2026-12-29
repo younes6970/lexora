@@ -72,6 +72,8 @@ try{
   await click('افزودن واژه');await sheet.waitFor();
   await p.setViewportSize({width,height:370});
   await p.locator('#term').fill('Keyboard');await p.locator('#meaning').fill('صفحه‌کلید');
+  // Wait for the visual viewport resize handler before measuring the footer.
+  await p.waitForFunction(()=>document.querySelector('dialog.bottom-sheet')?.style.getPropertyValue('--layer-height')==='370px',null,{timeout:1000});
   const footer=await box(sheet.locator('.sheet-footer'));assert.ok(footer.y+footer.height<=371);
   await click('ذخیره واژه');await sheet.waitFor({state:'hidden'});
   await p.locator('.word-row').filter({hasText:'Keyboard'}).waitFor();

@@ -1,0 +1,113 @@
+:root {
+  --control-height: 44px;
+  --control-radius: 12px;
+}
+
+button, input, textarea, select { font: inherit }
+:is(button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 3px;
+}
+
+/* Actions */
+button { cursor: pointer; touch-action: manipulation; border: 0; color: inherit }
+button:disabled { opacity: .7; cursor: not-allowed }
+.primary, .secondary, .quiet, .tool, .category-filters button {
+  min-height: var(--control-height);
+  min-width: var(--control-height);
+  padding: 7px 12px;
+  border-radius: var(--control-radius);
+  background: var(--lavender);
+  color: var(--purple);
+  font-size: 13px;
+  font-weight: 700;
+}
+.tool, .category-filters button { flex: none }
+.primary, .secondary, .quiet {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  transition: transform .15s, background .15s;
+}
+.primary, .secondary { min-height: 48px; font-size: 15px }
+.primary { background: var(--purple); color: white }
+.review .primary { background: var(--lime); color: var(--ink) }
+.primary:disabled { background: #e8e2ef; color: #82768d }
+.quiet { background: transparent; color: var(--muted) }
+:is(.primary, .secondary, .grade, .tool):enabled:active { transform: scale(.97) }
+
+/* Fields */
+:is(.sheet, .settings-page) label {
+  display: block;
+  margin: 10px 0 5px;
+  font-size: 13px;
+  font-weight: 700;
+}
+input:not([type=checkbox], [type=radio], [type=file], [type=hidden]), .category-select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control-height);
+  padding: 8px 12px;
+  border: 1px solid #dedbe7;
+  border-radius: var(--control-radius);
+  background: white;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
+  outline: none;
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px #513acf14;
+}
+
+/* Choices */
+@media (forced-colors: none) {
+  .check-label input[type=checkbox] {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    border: 1.5px solid #938da4;
+    border-radius: 5px;
+    background: white;
+  }
+  .check-label input:checked { background: var(--purple); border-color: var(--purple) }
+  .check-label input:checked::after {
+    content: "";
+    width: 4px;
+    height: 8px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+  }
+}
+.check-label input, .method input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--purple);
+  cursor: pointer;
+}
+:is(.sheet, .settings-page) .check-label, .methods .method {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-height);
+  line-height: 1.55;
+  margin: 4px 0;
+  cursor: pointer;
+}
+.methods .method {
+  margin: 6px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+}
+.method small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 3px }
+.method:has(:checked) { background: #f6f4ff; border-color: #9686e6 }

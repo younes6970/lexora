@@ -14,9 +14,13 @@ try{
  assert.equal(await navigation.locator('button[aria-label] svg[aria-hidden=true]').count(),3);
  assert.equal(await navigation.locator('[aria-current=page]').count(),1);
  const hero=page.locator('.hero');
+ const heroBounds=await hero.boundingBox();
+ assert.ok(heroBounds.height>=280 && heroBounds.y+heroBounds.height<(await navigation.boundingBox()).y);
  const firstWord=hero.getByRole('button',{name:'اولین واژه‌ات را اضافه کن',exact:true});
  await firstWord.click();
  await page.getByLabel('انگلیسی',{exact:true}).waitFor();
+ const fieldHeight=(await page.locator('#term').boundingBox()).height;
+ assert.ok(fieldHeight>=44 && fieldHeight<=48);
  assert.equal(await page.locator('#term').getAttribute('placeholder'),'improve');
  assert.equal(await page.locator('#meaning').getAttribute('placeholder'),'بهتر شدن');
  assert.equal(await page.locator('details[open]').count(),0);
