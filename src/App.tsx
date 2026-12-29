@@ -25,7 +25,10 @@ function relative(at:string|null,now:string):string{
  return t('time.days',{count:fa(Math.ceil(minutes/1440))});
 }
 type IconName='settings'|'home'|'words'|'speaker'|'plus';
-function Icon({name}:{name:IconName}){return <svg aria-hidden="true" viewBox="0 0 24 24">{name==='settings'?<><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="7"/></>:name==='home'?<path d="M3 10.7q0-1.5 1.2-2.4l6-4.8q1.8-1.4 3.6 0l6 4.8q1.2.9 1.2 2.4V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM10 16.5h4"/>:name==='words'?<><rect x="3" y="6.5" width="14" height="14.5" rx="3"/><path d="M7 3h10.5A3.5 3.5 0 0 1 21 6.5V17M7 12h6m-6 4h3"/></>:name==='plus'?<path d="M5 12h14M12 5v14"/>:<path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>}</svg>}
+function Icon({name}:{name:IconName}){return <svg aria-hidden="true" viewBox="0 0 24 24">{name==='settings'?<g strokeWidth="1.75">
+ <path d="M10 3.5Q10.3 2 11.6 2h.8Q13.7 2 14 3.5l.2.9q.1.5.7.8l1.5.9q.5.3 1 .1l1-.3q1.2-.4 1.9.8l.6 1.1q.7 1.2-.3 2.2l-.7.7q-.4.4-.4 1.3t.4 1.3l.7.7q1 1 .3 2.2l-.6 1.1q-.7 1.2-1.9.8l-1-.3q-.5-.2-1 .1l-1.5.9q-.6.3-.7.8l-.2.9Q13.7 22 12.4 22h-.8Q10.3 22 10 20.5l-.2-.9q-.1-.5-.7-.8l-1.5-.9q-.5-.3-1-.1l-1 .3q-1.2.4-1.9-.8l-.6-1.1Q2.4 15 3.4 14l.7-.7q.4-.4.4-1.3t-.4-1.3l-.7-.7q-1-1-.3-2.2l.6-1.1q.7-1.2 1.9-.8l1 .3q.5.2 1-.1l1.5-.9q.6-.3.7-.8z"/>
+ <circle cx="12" cy="12" r="3.2"/>
+ </g>:name==='home'?<path d="M3 10.7q0-1.5 1.2-2.4l6-4.8q1.8-1.4 3.6 0l6 4.8q1.2.9 1.2 2.4V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM10 16.5h4"/>:name==='words'?<><rect x="3" y="6.5" width="14" height="14.5" rx="3"/><path d="M7 3h10.5A3.5 3.5 0 0 1 21 6.5V17M7 12h6m-6 4h3"/></>:name==='plus'?<path d="M5 12h14M12 5v14"/>:<path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>}</svg>}
 function WordEditor({categories,initialCategory,word,onClose,onSave,onDelete,busy}:{categories:readonly Category[];initialCategory:string;word:Word|undefined;onClose:()=>void;onSave:(w:Word,reset:boolean,category:string)=>Promise<void>;onDelete:(id:string)=>Promise<void>;busy:boolean}){
  const [category,setCategory]=useState(initialCategory);
  const contentEdited=useRef(false);
