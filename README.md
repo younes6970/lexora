@@ -25,7 +25,7 @@ The existing IndexedDB database, revision checks and previous-backup slot are un
 
 The v1 reader requires the original pinned FSRS version. The v2 reader retains `library.engine.schedulerId` (`fsrs:7`, `sm2:1` or `leitner:1`). Both readers assign all existing words to `uncategorized` in memory and preserve the original journal and session. The next save or export writes v3. Keep the original file for older apps, which cannot read v3 exports. Missing or unknown v3 memberships are rejected before replacement.
 
-Settings → «روش مرور» changes the global method after confirmation. The current session ends and the selected scheduler replays the original events at their recorded times. Leitner uses two grades and retains the advanced preference for other methods.
+Settings → «روش مرور» changes the global method after confirmation. The current session ends and the selected scheduler replays the original events at their recorded times. FSRS-7 and SM-2 always offer four live grades; Leitner always offers Again and Good. The active engine exposes its supported grades, with no user-facing grade-count setting. The legacy advancedGrades field is retained only for v3 backup compatibility.
 
 From Settings → «پشتیبان‌گیری و انتقال واژه‌ها», export the local JSON file. It contains the complete word list, card seeds, selected method and immutable journal, scheduling policy, study session and settings. It is plain JSON, not encrypted. Save it somewhere secure. The web version downloads it; Android/iOS use explicit Filesystem cache export and the native Share sheet when available. Lexora never transmits the file automatically; the user chooses the destination.
 
@@ -71,4 +71,4 @@ Covers mobile RTL review, hidden answer, real Good/Again, pause+reload exact pro
 
 ## Scope
 
-Mobile-only V3 UI, progressively disclosed details, listening/cloze, four grades, settings and file backup. No deployment, paid external API, analytics tracking, store submission or signed build is included.
+Mobile-only V3 UI, progressively disclosed details, listening/cloze, method-specific response options, settings and file backup. No deployment, paid external API, analytics tracking, store submission or signed build is included.

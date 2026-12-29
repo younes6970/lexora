@@ -143,8 +143,7 @@ function SettingsPage({data,onClose,onSave,onReplace,onRestore,notify,busy,onSav
  </div>
  {limit===0&&<p id="new-limit-review-only" className="thin">{t('settings.newLimitReviewOnly')}</p>}
  </fieldset>
- {method==='leitner:1'?<p className="thin">{t('settings.leitnerGrades')}</p>:
- <label className="check-label"><input type="checkbox" checked={prefs.advancedGrades} onChange={e=>setPrefs(v=>({...v,advancedGrades:e.target.checked}))}/> {t('settings.advancedGrades')}</label>}
+
  <label className="check-label"><input type="checkbox" checked={!!prefs.reviewAlerts} aria-describedby={prefs.reviewAlerts?(native?'settings-alert-permission-hint':'settings-alert-permission-hint settings-web-push-hint'):undefined} onChange={e=>setPrefs({...prefs,reviewAlerts:e.target.checked})}/> {t('settings.reviewAlerts')}</label>
  {native&&<label className="check-label"><input type="checkbox" checked={prefs.reminderEnabled} aria-describedby={prefs.reminderEnabled?'settings-alert-permission-hint':undefined} onChange={e=>setPrefs(v=>({...v,reminderEnabled:e.target.checked}))}/> {t('settings.dailyReminder')}</label>}
  {native&&prefs.reminderEnabled&&<><label htmlFor="reminder-time">{t('settings.reminderTime')}</label><input id="reminder-time" type="time" value={prefs.reminderTime} onChange={e=>setPrefs(v=>({...v,reminderTime:e.target.value}))}/></>}
@@ -226,7 +225,7 @@ export default function App(){
  if(fatal)return <div className="app"><header><div className="brand">lexora.</div></header><main><h1>{t('storage.unavailable')}</h1><p role="alert" className="error">{fatal}</p><p>{t('storage.protected')}</p><button className="primary" onClick={()=>location.reload()}>{t('common.retry')}</button></main></div>;
  if(!record||!engine)return <div className="app"><header><div className="brand">lexora<span>.</span></div></header><main><p role="status">{t('storage.loading')}</p></main></div>;
  const data=record.data,session=data.session,q=stats?.q,snap=stats?.s,card=snap&&currentCard(snap,data),word=data.library.words.find(w=>w.id===card?.seed.wordId),prompt:Prompt|undefined=card&&word?getPrompt(word,card.seed):undefined;
- const advanced=engine.schedulerId!=='leitner:1'&&data.library.settings.advancedGrades;
+ const grades=(['good','again','easy','hard'] as GradeName[]).filter(name=>engine.liveGrades.includes(name));
  const available=q?.items.length??0,reviewed=stats?.reviewed??0;
  const activeFilter=data.library.categories.some(c=>c.id===filter)?filter:'';
  const hasSession=!!session;
@@ -285,7 +284,7 @@ export default function App(){
  {session!.revealed?<><div className={'meaning '+(prompt.answerLanguage==='en'?'english-answer':'')} dir={prompt.answerLanguage==='en'?'ltr':'rtl'} lang={prompt.answerLanguage}>{prompt.answer}</div>{word!.ipa&&<span className="thin" dir="ltr">{word!.ipa}</span>}<Speak term={word!.english} notify={notify}/>
  {word!.example&&<div className="example" lang="en">{word!.example}</div>}{word!.exampleTranslation&&<div className="thin" lang="fa" dir="rtl">{word!.exampleTranslation}</div>}</>:card.seed.kind==='context'?<div className="hint">{t('review.contextHint')}</div>:null}
  </div></div></div>
- <div className="review-footer">{session!.revealed?<div className={'grade-row '+(advanced?'advanced':'')}>{(advanced?(['good','again','easy','hard'] as GradeName[]):(['good','again'] as GradeName[])).map(name=><button key={name} className={'grade '+name} data-grade={name} disabled={busy} onClick={()=>void doGrade(name)}>{gradeLabel[name]}{preview?.[name]&&<small>{relative(preview[name],clock)}</small>}</button>)}</div>:
+ <div className="review-footer">{session!.revealed?<div className={'grade-row '+(grades.length>2?'expanded':'')}>{grades.map(name=><button key={name} className={'grade '+name} data-grade={name} disabled={busy} onClick={()=>void doGrade(name)}>{gradeLabel[name]}{preview?.[name]&&<small>{relative(preview[name],clock)}</small>}</button>)}</div>:
  <button className="primary" disabled={busy} onClick={()=>void commit(d=>reveal(d))}>{t('review.reveal')}</button>}</div>
  </>}
  </section>}

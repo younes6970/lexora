@@ -27,6 +27,7 @@ try{
   await click('شروع مرور');
   await click('نمایش پاسخ');
   await page.locator('[data-grade=good]').waitFor();
+  assert.deepEqual(await page.locator('[data-grade]').evaluateAll(els=>els.map(el=>el.dataset.grade)),['good','again','easy','hard']);
   await pause();
   await open();
   assert.ok(await radio('fsrs:7').isChecked());
@@ -42,7 +43,7 @@ try{
   await page.locator('.meaning').waitFor();
   await pause();
   await open();
-  await page.getByLabel(/۴ گزینه پاسخ/).check();
+  assert.equal(await page.getByLabel(/۴ گزینه پاسخ/).count(),0);
   await radio('sm2:1').check();
   assert.match(await confirm(true),/جلسه/);
   for(const [id,count] of [['sm2:1',4],['leitner:1',2],['fsrs:7',4]]){
@@ -54,11 +55,15 @@ try{
    await page.reload();
    await open();
    assert.ok(await radio(id).isChecked());
+   assert.equal(await page.getByLabel(/۴ گزینه پاسخ/).count(),0);
+   assert.equal(await page.getByText('لایتنر دو گزینه دارد.',{exact:false}).count(),0);
    await click('بازگشت');
    await click('شروع مرور');
    await click('نمایش پاسخ');
    await page.locator('[data-grade=good]').waitFor();
-   assert.equal(await page.locator('[data-grade]').count(),count);
+   assert.deepEqual(await page.locator('[data-grade]').evaluateAll(els=>els.map(el=>el.dataset.grade)),count===4?['good','again','easy','hard']:['good','again']);
+   assert.ok(await page.locator('[data-grade]').evaluateAll(els=>els.every(el=>{const r=el.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.right<=innerWidth+1&&r.left>=-1})));
+   assert.equal(await page.locator('[data-grade] small').count(),count);
    if(count===4)assert.match(await page.locator('[data-grade=easy]').innerText(),/^آسان بود/);
    if(id!=='fsrs:7')assert.match(await page.locator('[data-grade=good] small').innerText(),id==='sm2:1'?/۱ روز/:/۳ روز/);
    await pause();

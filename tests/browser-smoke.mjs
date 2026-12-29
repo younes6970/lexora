@@ -46,7 +46,7 @@ try{
  await page.locator('.meaning').waitFor();
  assert.equal(await flash.locator('.prompt').count(),0);
  assert.equal(await page.locator('.review-footer .label').count(),0);
- assert.equal(await page.locator('.review [data-grade] small').count(),2);
+ assert.equal(await page.locator('.review [data-grade] small').count(),4);
  assert.equal(await flash.locator('.example').count(),1);
  await page.locator('[data-grade=good]').click();
  await page.waitForFunction(previous=>document.querySelector('.term')?.textContent!==previous,first);

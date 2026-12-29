@@ -2,6 +2,7 @@ import {FALLBACK_ID,initialOrganization,validateOrganization,type Organization} 
 import {createCardSeeds,createLearningEngine,getPrompt,DEFAULT_POLICY,ENGINE_VERSION,SCHEDULER_VERSION,MAX_QUEUE_ITEMS,
  type Word,type CardSeed,type LearningEvent,type LearningPolicy,type LearningSnapshot,type ReviewEvent,type GradeName,type LearningEngine,type SchedulerId} from './lexora-learning-engine.ts';
 export type {Word,GradeName};
+// Keep advancedGrades in schema v3 for existing backups; the active scheduler now determines response options.
 export type Settings={reviewAlerts?:boolean;advancedGrades:boolean;reminderEnabled:boolean;reminderTime:string};
 export type Journal={engineVersion:typeof ENGINE_VERSION;schedulerId:SchedulerId;policy:LearningPolicy;seeds:CardSeed[];events:LearningEvent[]};
 export type BackupData=Organization & {schemaVersion:3;words:Word[];engine:Journal;settings:Settings};

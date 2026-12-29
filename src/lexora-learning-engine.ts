@@ -14,6 +14,7 @@ export const KINDS = ['recognition', 'production', 'listening', 'context'] as co
 export type CardKind = typeof KINDS[number];
 export type ISOInstant = string;
 export type GradeName = 'again' | 'hard' | 'good' | 'easy';
+const ALL_GRADES: readonly GradeName[] = Object.freeze(['again','hard','good','easy']);
 export type Language = 'en' | 'fa';
 
 export interface LearningPolicy {
@@ -263,6 +264,8 @@ export type SchedulerId = Registered['id'];
 // The app chooses a method at runtime. Each operation verifies snapshot version and policy.
 export interface LearningEngine {
   readonly schedulerId: SchedulerId;
+  /** The active scheduler's accepted live ratings, not a user preference. */
+  readonly liveGrades: readonly GradeName[];
   readonly policy: Readonly<LearningPolicy>;
   replay(seeds: readonly CardSeed[], events?: readonly LearningEvent[]): LearningSnapshot;
   buildQueue(snapshot: LearningSnapshot, now: ISOInstant, limit?: number, order?: FreshOrder): StudyQueue;
@@ -397,6 +400,7 @@ function bindScheduler<S extends SchedulerState, L, V extends Registered['versio
         (card.schedule.lastReviewAt && ms(now) < ms(card.schedule.lastReviewAt))) fail('Invalid card or preview time');
     return scheduler.preview(card, now);
   }
+  const liveGrades = scheduler.liveGrades ?? ALL_GRADES;
   function append(snapshot: LearningSnapshot<S, L>, event: LearningEvent, order?: FreshOrder): LearningSnapshot<S, L> {
     assertSnapshot(snapshot); validateEvent(event);
     const existing = snapshot.events.find(e => e.id === event.id);
@@ -406,7 +410,7 @@ function bindScheduler<S extends SchedulerState, L, V extends Registered['versio
     }
     if (snapshot.events.length && ms(event.at) < ms(snapshot.events.at(-1)!.at)) fail('Event time predates journal');
     if (event.type === 'review') {
-      if (scheduler.liveGrades && !scheduler.liveGrades.includes(event.rating))
+      if (!liveGrades.includes(event.rating))
         fail('Unsupported live grade for ' + scheduler.id);
       // The due/new queue is authoritative. Recompute after each review; don't reuse an old queue.
       const queue = buildQueue(snapshot, event.at, MAX_QUEUE_ITEMS, order);
@@ -414,6 +418,6 @@ function bindScheduler<S extends SchedulerState, L, V extends Registered['versio
     }
     return replay(snapshot.cards.map(c => c.seed), [...snapshot.events, event]);
   }
-  return Object.freeze({ policy, schedulerId: scheduler.id, replay, buildQueue, preview, append,
+  return Object.freeze({ policy, schedulerId: scheduler.id, liveGrades, replay, buildQueue, preview, append,
     estimatedRecall: scheduler.estimatedRecall });
 }
