@@ -230,7 +230,7 @@ export default function App(){
  {!data.library.words.length&&<button className="quiet sample-button" disabled={busy} onClick={()=>{void(async()=>{if(await commit(d=>seedSamples(d)))notify(t('today.samplesAdded'))})()}}>{t('today.startSamples')}</button>}
  </>:<>
  <Vocabulary data={data} busy={busy} save={commit} filter={activeFilter} onFilter={setFilter}
-  search={search} setSearch={setSearch} onManage={()=>setManaging(true)} onEdit={setEditor} snapshot={snap} queue={q}/>
+  search={search} setSearch={setSearch} onManage={()=>setManaging(true)} onEdit={setEditor}/>
  </>}</main>
  <nav aria-label={t('nav.label')}><button className="tab" aria-current={tab==='today'?'page':'false'} onClick={()=>setTab('today')}><Icon name="home"/>{t('nav.today')}</button><div className="fabgroup"><button className="addfab" aria-label={t('nav.addWord')} onClick={()=>setEditor(null)}>+</button>{t('common.newWord')}</div><button className="tab" aria-current={tab==='words'?'page':'false'} onClick={()=>setTab('words')}><Icon name="words"/>{t('common.myWords')}</button></nav>
  </div>

@@ -1,6 +1,6 @@
 import {t,formatNumber} from './i18n.ts';
 import {useState} from 'react';
-import {normalizeAnswer,type LearningSnapshot,type StudyQueue} from './lexora-learning-engine.ts';
+import {normalizeAnswer} from './lexora-learning-engine.ts';
 import {uid,type LocalData} from './domain.ts';
 import {createCategory,deleteCategory,FALLBACK_ID,moveWords,renameCategory,reorderCategory,type Category} from './categories.ts';
 
@@ -49,8 +49,8 @@ export function CategoryManager({data,save,busy}:Props){
  </>;
 }
 
-export function Vocabulary({data,save,busy,filter,onFilter,search,setSearch,onManage,onEdit,snapshot,queue}:Props&{
- search:string;setSearch:(value:string)=>void;filter:string;onFilter:(id:string)=>void;onManage:()=>void;onEdit:(id:string)=>void;snapshot?:LearningSnapshot;queue?:StudyQueue;
+export function Vocabulary({data,save,busy,filter,onFilter,search,setSearch,onManage,onEdit}:Props&{
+ search:string;setSearch:(value:string)=>void;filter:string;onFilter:(id:string)=>void;onManage:()=>void;onEdit:(id:string)=>void;
 }){
  const {words,categories,membership}=data.library;
  const [chosen,setChosen]=useState<string[]|null>(null);
@@ -60,19 +60,12 @@ export function Vocabulary({data,save,busy,filter,onFilter,search,setSearch,onMa
  const scoped=words.filter(w=>!filter||membership[w.id]===filter);
  const en=normalizeAnswer(search,'en'),faSearch=normalizeAnswer(search,'fa');
  const filtered=scoped.filter(w=>!search.trim()||normalizeAnswer(w.english,'en').includes(en)||normalizeAnswer(w.persian,'fa').includes(faSearch));
- const reviewed=new Set<string>(),due=new Set(queue?.items.filter(i=>i.source==='due').map(i=>i.card.seed.wordId));
- let fresh=0,seen=0;
- for(const {seed,schedule} of snapshot?.cards??[]){
-  if(filter&&membership[seed.wordId]!==filter)continue;
-  if(schedule.isNew)fresh++;
-  else{seen++;reviewed.add(seed.wordId)}
- }
  return <>
-  <div className="vocab-heading"><h1 className="title">{t('common.myWords')}</h1><button className="tool" onClick={()=>{setChosen(null);onManage()}}>{t('common.manageCategories')}</button></div>
+  <div className="vocab-heading"><h1 className="title">{t('common.myWords')}</h1><button className="tool" onClick={()=>{setChosen(null);onManage()}}>{t('vocab.manageCategories')}</button></div>
   <div className="category-filters" role="group" aria-label={t('categories.filter')}>
    {[{id:'',name:t('categories.all')},...categories].map(c=><button key={c.id} aria-pressed={filter===c.id} onClick={()=>{onFilter(c.id);setChosen(null)}}>{categoryName(c)}</button>)}
   </div>
-  <p className="sub">{snapshot?t('vocab.count.summary',{count:fa(scoped.length),fresh:fa(fresh),seen:fa(seen)}):t('vocab.count.words',{count:fa(scoped.length)})}</p>
+  <p className="sub">{t('vocab.count.words',{count:fa(scoped.length)})}</p>
   <div className="vocab-search">
    <input aria-label={t('vocab.searchLabel')} id="search" type="search" className="search" placeholder={t('vocab.searchPlaceholder')} value={search} onChange={e=>setSearch(e.target.value)} autoComplete="off"/>
    {categories.length>1&&<button className="tool" onClick={()=>{setChosen(chosen?null:[]);setTarget(categories.find(c=>c.id!==filter)?.id??FALLBACK_ID)}}>{chosen?t('common.cancel'):t('vocab.select')}</button>}
@@ -90,7 +83,6 @@ export function Vocabulary({data,save,busy,filter,onFilter,search,setSearch,onMa
     <span className="initial" dir="ltr">{chosen?(checked?'✓':'○'):w.english[0]?.toUpperCase()}</span>
     <span className="word-body"><b lang="en" dir="ltr">{w.english}</b><small lang="fa" dir="rtl">{w.persian}</small>
      {!filter&&categories.length>1&&<small className="word-category" dir="auto">{names.get(membership[w.id]!)}</small>}</span>
-    <span className={'status-tag '+(due.has(w.id)?'due-tag':'')}>{due.has(w.id)?t('vocab.status.due'):reviewed.has(w.id)?t('vocab.status.reviewed'):t('common.newWord')}</span>
    </button>
   })}
   {!filtered.length&&<p className="thin">{search?t('vocab.emptySearch'):t('vocab.empty')}</p>}

@@ -43,7 +43,7 @@
     "categories.moveDown": "پایین بردن {name}",
     "categories.moveUp": "بالا بردن {name}",
     "categories.name": "نام دسته",
-    "categories.priorityHint": "کارت‌های تازه از بالای فهرست به‌ترتیب وارد مرور می‌شوند.",
+    "categories.priorityHint": "اولویت کارت‌های تازه از بالا به پایین است.",
     "categories.rename": "تغییر نام",
     "categories.saveName": "ذخیره نام",
     "categories.uncategorized": "بدون دسته‌بندی",
@@ -177,15 +177,13 @@
     "today.start": "شروع مرور",
     "today.startSamples": "واژه‌های نمونه",
     "today.title": "امروز",
-    "vocab.count.summary": "{count} واژه · {fresh} کارت تازه · {seen} کارت مرورشده",
     "vocab.count.words": "{count} واژه",
-    "vocab.empty": "هنوز واژه‌ای اینجا نیست. از دکمه + شروع کن.",
+    "vocab.empty": "هنوز واژه‌ای نیست.",
     "vocab.emptySearch": "واژه‌ای پیدا نشد.",
+    "vocab.manageCategories": "دسته‌ها",
     "vocab.move": "انتقال ({count})",
     "vocab.searchLabel": "جستجوی واژه",
-    "vocab.searchPlaceholder": "جستجوی کلمه یا معنی",
-    "vocab.select": "انتخاب",
-    "vocab.status.due": "مرور",
-    "vocab.status.reviewed": "مرور شده"
+    "vocab.searchPlaceholder": "جست‌وجو",
+    "vocab.select": "انتخاب"
   }
 }

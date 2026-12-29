@@ -46,7 +46,7 @@ try{
  assert.deepEqual(before.data.session,fixture.data.session);
  assert.deepEqual(before.data.library.engine.events,fixture.data.library.engine.events);
  await click('واژه‌های من');
- await click('مدیریت دسته‌ها');
+ await click('دسته‌ها');
  await p.locator('#category-name').fill('طبیعت');
  await click('افزودن');
  await p.locator('.category-row strong').getByText('طبیعت').waitFor();
@@ -80,7 +80,7 @@ try{
  assert.equal(await p.locator('.term').innerText(),'Leaf');
  await click('توقف و ادامه بعداً');
  await click('واژه‌های من');
- await click('مدیریت دسته‌ها');
+ await click('دسته‌ها');
  p.once('dialog',d=>d.dismiss());
  await click('حذف');
  assert.equal(await p.locator('.category-row').count(),2);

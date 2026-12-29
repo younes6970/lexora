@@ -40,7 +40,7 @@ try{
   await page.evaluate(()=>window.back());
   await page.locator('dialog').waitFor({state:'hidden'});
   await click('واژه‌های من');
-  await click('مدیریت دسته‌ها');
+  await click('دسته‌ها');
   await page.locator('#category-name').focus();
   await page.setViewportSize({width:320,height:370});
   await page.locator('#category-name').fill('آزمون');

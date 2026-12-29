@@ -15,7 +15,12 @@ try{
   }
   await p.goto(process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175');
   await click('واژه‌های من');
-  await click('مدیریت دسته‌ها');
+  await p.getByText('هنوز واژه‌ای نیست.',{exact:true}).waitFor();
+  await p.getByText('۰ واژه',{exact:true}).waitFor();
+  assert.equal(await p.locator('#search').getAttribute('placeholder'),'جست‌وجو');
+  await click('دسته‌ها');
+  await p.getByRole('heading',{name:'مدیریت دسته‌ها',exact:true}).waitFor();
+  await p.getByText('اولویت کارت‌های تازه از بالا به پایین است.',{exact:true}).waitFor();
   for(const name of ['خانه','سفر']){
    await p.locator('#category-name').fill(name);
    await click('افزودن');
@@ -39,6 +44,13 @@ try{
    await click('ذخیره واژه');
    await row(term).waitFor();
   }
+  await p.getByText('۲ واژه',{exact:true}).waitFor();
+  assert.equal(await p.locator('.word-row .status-tag,.word-row .word-category').count(),0);
+  assert.equal(await p.locator('main .sub').innerText(),'۲ واژه');
+  await p.locator('#search').fill('not-found');
+  await p.getByText('واژه‌ای پیدا نشد.',{exact:true}).waitFor();
+  await p.locator('#search').fill('آب');
+  assert.equal(await p.locator('.word-row').count(),2);
   await p.locator('#search').fill('lake');
   assert.equal(await p.locator('.word-row').count(),1);
   await p.locator('#search').fill('');
@@ -63,6 +75,9 @@ try{
   await row('Lake').getByText('دریاچه').waitFor();
   await filter('همه');
   assert.equal(await p.locator('.word-row').count(),2);
+  assert.equal(await p.locator('.word-row .status-tag').count(),0);
+  assert.equal(await row('Lake').locator('.word-category').innerText(),'خانه');
+  assert.equal(await row('River').locator('.word-category').innerText(),'سفرها');
   await fit();
   await filter('بدون دسته‌بندی');
   await click('امروز');
