@@ -12,9 +12,12 @@ const fa=formatNumber;
 const categoryName=(category:Category)=>category.id===FALLBACK_ID?t('categories.uncategorized'):category.name;
 
 export function CategorySelect({categories,value,onChange,label}:{categories:readonly Category[];value:string;onChange:(id:string)=>void;label:string}){
- return <select className="category-select" aria-label={label} value={value} onChange={e=>onChange(e.target.value)}>
-  {categories.map(c=><option key={c.id} value={c.id}>{categoryName(c)}</option>)}
- </select>;
+ return <span className="category-picker">
+  <select className="category-select" aria-label={label} value={value} onChange={e=>onChange(e.target.value)}>
+   {categories.map(c=><option key={c.id} value={c.id}>{categoryName(c)}</option>)}
+  </select>
+  <span className="category-chevron" aria-hidden="true"/>
+ </span>;
 }
 
 export function CategoryManager({data,save,busy,onClose}:Props&{onClose:()=>void}){

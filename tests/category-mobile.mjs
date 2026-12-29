@@ -10,6 +10,23 @@ try{
   const click=name=>p.getByRole('button',{name,exact:true}).click();
   const filter=name=>p.locator('.category-filters').getByRole('button',{name,exact:true}).click();
   const row=term=>p.locator('.word-row').filter({hasText:term});
+  async function checkPicker(){
+   const select=p.locator('.category-select');
+   await select.scrollIntoViewIfNeeded();
+   const rect=await select.boundingBox(),icon=await p.locator('.category-chevron').boundingBox();
+   assert.ok(rect.height>=48 && icon.x-rect.x>=14);
+   assert.ok(Math.abs(icon.y+icon.height/2-rect.y-rect.height/2)<3);
+   assert.ok(await select.evaluate(el=>parseFloat(getComputedStyle(el).paddingInlineEnd)>=44));
+   if(await p.evaluate(()=>CSS.supports('(appearance: base-select) and selector(select::picker(select))'))){
+    const value=await select.inputValue();
+    await p.touchscreen.tap(icon.x+icon.width/2,icon.y+icon.height/2);
+    await p.locator('.category-select:open').waitFor();
+    assert.ok(await select.locator('option:checked').evaluate(el=>el.getBoundingClientRect().height>=44));
+    await p.keyboard.press('Escape');
+    await p.locator('.category-select:open').waitFor({state:'detached'});
+    assert.equal(await select.inputValue(),value);
+   }
+  }
   async function fit(){
    assert.ok(await p.evaluate(()=>Array.from(document.querySelectorAll('main,dialog,.sheet,.vocab-search,.category-tools,.word-row')).every(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).direction==='rtl')));
   }
@@ -53,6 +70,7 @@ try{
   await filter('خانه');
   for(const term of ['Lake','River']){
    await click('افزودن واژه');
+   await checkPicker();
    assert.equal(await p.locator('.category-select option:checked').innerText(),'خانه');
    await p.locator('#term').fill(term);
    await p.locator('#meaning').fill('آب');
@@ -72,6 +90,7 @@ try{
   await p.locator('#search').fill('');
   await click('انتخاب');
   await row('Lake').click();await row('River').click();
+  await checkPicker();
   await p.getByLabel('دسته مقصد').selectOption({label:'سفرها'});
   await fit();
   await click('انتقال (۲)');

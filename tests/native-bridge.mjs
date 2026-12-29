@@ -11,7 +11,7 @@ try{
   await page.addInitScript(os=>{
    if(os==='android')window.androidBridge={};
    else window.webkit={messageHandlers:{bridge:{}}};
-   const methods={App:['addListener','removeListener','minimizeApp'],DeviceSpeech:['speak'],
+   const methods={App:['getInfo','addListener','removeListener','minimizeApp'],DeviceSpeech:['speak'],
     LocalNotifications:['checkPermissions','requestPermissions','createChannel','schedule','getPending','cancel']};
    window.calls=[];
    window.Capacitor={
@@ -19,6 +19,7 @@ try{
     nativeCallback(plugin,name,options,callback){window.back=callback;return 'listener'},
     async nativePromise(plugin,name,options){
      window.calls.push({plugin,name,options});
+     if(name==='getInfo')return {version:'2.3.4'};
      if(name==='requestPermissions'||name==='checkPermissions')return {display:window.allow?'granted':'denied'};
      if(name==='getPending')return {notifications:[]};
     }
@@ -36,35 +37,52 @@ try{
   await page.locator('dialog.bottom-sheet').waitFor({state:'hidden'});
   assert.ok(await page.locator('.settings-page').isVisible());
   assert.ok(await info.evaluate(el=>document.activeElement===el));
-  assert.equal(await page.locator('#reminder-time,#settings-alert-permission-hint,#settings-web-push-hint').count(),0);
-  assert.equal(await page.locator('.settings-tests[open]').count(),0);
+  assert.equal(await page.locator('#reminder-time,#settings-web-push-hint').count(),0);
+  await page.locator('.app-version').getByText('2.3.4',{exact:true}).waitFor();
+  assert.equal(await page.getByText('آزمایش‌ها',{exact:true}).count(),0);
   const reminder=page.getByLabel('یادآوری روزانه',{exact:true});
-  await reminder.check();await page.locator('#reminder-time').waitFor();
-  await page.locator('#reminder-time').fill('21:15');
-  await page.locator('#settings-alert-permission-hint').waitFor();
-  assert.equal(await page.locator('#settings-web-push-hint').count(),0);
-  await reminder.uncheck();assert.equal(await page.locator('#reminder-time,#settings-alert-permission-hint').count(),0);
-  await reminder.check();assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
-  await reminder.uncheck();
-  await page.locator('.settings-tests summary').click();
-  await click('آزمایش اعلان');
+  const review=page.getByLabel('یادآوری هوشمند مرور',{exact:true});
+  for(const name of ['یادآوری هوشمند مرور','یادآوری روزانه']){
+   const guide=page.getByRole('button',{name:'درباره '+name,exact:true});
+   await guide.click();
+   await page.locator('dialog.bottom-sheet').waitFor();
+   assert.match(await page.locator('dialog.bottom-sheet').innerText(),/اینترنت نیاز ندارند/);
+   await page.evaluate(()=>window.back());
+   await page.locator('dialog.bottom-sheet').waitFor({state:'hidden'});
+   assert.ok(await guide.evaluate(el=>document.activeElement===el));
+  }
+  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='requestPermissions').length),0);
+  await reminder.click();
   await page.getByRole('alert').waitFor();
+  assert.equal(await reminder.isChecked(),false);
+  assert.equal(await page.locator('#reminder-time').count(),0);
+  await review.click();
+  await page.waitForFunction(()=>window.calls.filter(c=>c.name==='requestPermissions').length===2);
+  assert.equal(await review.isChecked(),false);
   assert.ok(await page.evaluate(()=>!window.calls.some(c=>c.name==='schedule')));
   await page.evaluate(()=>{window.allow=true});
-  await click('آزمایش اعلان');
-  await page.waitForFunction(()=>window.calls.some(c=>c.name==='schedule'));
-  await click('پخش تلفظ');
-  await page.waitForFunction(()=>window.spoken==='Hello'||window.calls.some(c=>c.name==='speak'&&c.options.term==='Hello'));
+  await reminder.click();await page.locator('#reminder-time').waitFor();
+  await page.locator('#reminder-time').fill('21:15');
+  await reminder.uncheck();assert.equal(await page.locator('#reminder-time').count(),0);
+  await reminder.click();await page.locator('#reminder-time').waitFor();
+  assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
+  await reminder.uncheck();
+  await review.click();
+  await page.waitForFunction(()=>document.querySelector('.notification-option input').checked);
+  assert.ok(await page.evaluate(()=>!window.calls.some(c=>c.name==='schedule')));
+  await review.uncheck();
   // Scheduling and disabling a real saved preference must not erase the selected time.
-  await reminder.check();assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
+  await reminder.click();await page.locator('#reminder-time').waitFor();assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
+  const requests=await page.evaluate(()=>window.calls.filter(c=>c.name==='requestPermissions').length);
   await click('ذخیره تنظیمات');await page.locator('.settings-page').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='requestPermissions').length),requests);
   assert.ok(await page.evaluate(()=>window.calls.some(c=>c.name==='schedule'&&c.options.notifications?.some(n=>n.id===77101&&n.schedule.on.hour===21&&n.schedule.on.minute===15))));
   await click('تنظیمات');assert.ok(await reminder.isChecked());assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
   const cancels=await page.evaluate(()=>window.calls.filter(c=>c.name==='cancel'&&c.options.notifications?.some(n=>n.id===77101)).length);
   await reminder.uncheck();await click('ذخیره تنظیمات');await page.locator('.settings-page').waitFor({state:'hidden'});
   assert.ok(await page.evaluate(before=>window.calls.filter(c=>c.name==='cancel'&&c.options.notifications?.some(n=>n.id===77101)).length>before,cancels));
   await click('تنظیمات');assert.equal(await page.locator('#reminder-time').count(),0);
-  await reminder.check();assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
+  await reminder.click();await page.locator('#reminder-time').waitFor();assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
   await page.evaluate(()=>window.back());
   await page.locator('.settings-page').waitFor({state:'hidden'});
   await click('واژه‌های من');

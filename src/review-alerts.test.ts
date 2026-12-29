@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {prepareAlerts} from './alerts.ts';
 import assert from 'node:assert/strict';
 import {replaceNativeReviews,reviewBase,upcoming} from './review-alerts.ts';
 import {createCardSeeds,createLearningEngine,type LearningEngine} from './lexora-learning-engine.ts';
@@ -35,4 +36,44 @@ test('obsolete native request cannot install stale dates after cancellation',asy
  assert.ok(stopped);
  assert.deepEqual(upcoming([1,0,3,2,2,NaN],1),[2,3]);
  assert.equal(upcoming(Array.from({length:60},(_,i)=>i),0).length,48);
+});
+
+test('web permission is requested on activation, not on save or when already granted',async()=>{
+ const names=['window','Notification','isSecureContext'] as const;
+ const descriptors=names.map(name=>Object.getOwnPropertyDescriptor(globalThis,name));
+ let requests=0,allow=false;
+ const notification={
+  permission:'default',
+  async requestPermission(){requests++;return this.permission=allow?'granted':'denied'},
+ };
+ const setup=(secure:boolean,supported=true)=>Object.assign(globalThis,{
+  isSecureContext:secure,Notification:notification,window:supported?{Notification:notification}:{},
+ });
+ try{
+  setup(true);
+  await assert.rejects(prepareAlerts({request:false}),{key:'alerts.denied'});
+  assert.equal(requests,0);
+  await assert.rejects(prepareAlerts(),{key:'alerts.denied'});
+  assert.equal(requests,1);
+  allow=true;notification.permission='default';
+  await prepareAlerts();
+  assert.equal(requests,2);
+  await prepareAlerts();
+  await prepareAlerts({request:false});
+  assert.equal(requests,2);
+  notification.permission='denied';
+  await assert.rejects(prepareAlerts({request:false}),{key:'alerts.denied'});
+  assert.equal(requests,2);
+  setup(false);
+  await assert.rejects(prepareAlerts(),{key:'alerts.unsupported'});
+  setup(true,false);
+  await assert.rejects(prepareAlerts(),{key:'alerts.unsupported'});
+  assert.equal(requests,2);
+ }finally{
+  names.forEach((name,index)=>{
+   const descriptor=descriptors[index];
+   if(descriptor)Object.defineProperty(globalThis,name,descriptor);
+   else Reflect.deleteProperty(globalThis,name);
+  });
+ }
 });

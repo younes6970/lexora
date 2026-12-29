@@ -28,6 +28,7 @@ try{
   assert.equal(await p.locator('nav').isVisible(),false);
   assert.equal(Math.round((await box(settings)).height),700);
   await p.locator('.backup-pane summary').click();
+  assert.ok(await p.locator('.backup-pane').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await fixed(settings,'.settings-head','.settings-body','.settings-footer');
   await p.locator('input[name=daily-limit][value="75"]').check();
   await click('بازگشت');await settings.waitFor({state:'hidden'});

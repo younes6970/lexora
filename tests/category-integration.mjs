@@ -1,7 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {fileURLToPath} from 'node:url';
+import {seed,snapshot} from './local-fixture.mjs';
 import {createLearningEngine} from '../src/lexora-learning-engine.ts';
 
 const url=process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175';
@@ -16,15 +16,6 @@ p.on('pageerror',e=>errors.push(e.message));
 context.on('request',r=>{if(r.method()!=='GET'||new URL(r.url()).origin!==new URL(url).origin)requests.push(r.url())});
 const click=(name,page=p)=>page.getByRole('button',{name,exact:true}).click();
 const close=async()=>{if(await p.locator('.settings-page').isVisible()){await click('بازگشت')}else await p.keyboard.press('Escape')};
-const openBackup=async()=>{await click('تنظیمات');await p.locator('.backup-pane summary').click()};
-async function exported(){
- await openBackup();
- const download=p.waitForEvent('download');
- await click('ذخیره پشتیبان');
- const saved=JSON.parse(await readFile(await (await download).path(),'utf8'));
- await close();
- return saved;
-}
 async function select(id){
  await click('تنظیمات');
  await p.locator('input[value="'+id+'"]').check();
@@ -36,12 +27,9 @@ const at='2026-12-28T10:12:00.000Z';
 try{
  await p.clock.setFixedTime(new Date(at));
  await p.goto(url);
- await openBackup();
- p.once('dialog',d=>d.accept());
- await p.locator('input[type=file]').setInputFiles(fileURLToPath(new URL('./fixtures/fsrs-v1.json',import.meta.url)));
- await p.getByText('نسخه پشتیبان بازیابی شد.').waitFor();
- await close();
- const before=await exported();
+ await click('تنظیمات');
+ await seed(p,fixture);
+ const before=await snapshot(p);
  assert.equal(before.version,3);
  assert.deepEqual(before.data.session,fixture.data.session);
  assert.deepEqual(before.data.library.engine.events,fixture.data.library.engine.events);
@@ -55,13 +43,13 @@ try{
  await p.locator('.category-select').selectOption({label:'طبیعت'});
  await click('ذخیره واژه');
  await p.locator('dialog').waitFor({state:'hidden'});
- const moved=await exported();
+ const moved=await snapshot(p);
  assert.notEqual(moved.data.library.membership.c,'uncategorized');
  assert.deepEqual(moved.data.library.engine,before.data.library.engine);
  assert.deepEqual(moved.data.session,before.data.session);
  for(const id of ['sm2:1','leitner:1','fsrs:7']){
   await select(id);
-  const saved=await exported(),journal=saved.data.library.engine;
+  const saved=await snapshot(p),journal=saved.data.library.engine;
   assert.deepEqual(journal,{...before.data.library.engine,schedulerId:id});
   assert.deepEqual(saved.data.library.membership,moved.data.library.membership);
   const engine=await createLearningEngine(journal.policy,id);
@@ -88,7 +76,7 @@ try{
  await click('حذف');
  await p.locator('.category-row').nth(1).waitFor({state:'detached'});
  await close();
- const fallback=await exported();
+ const fallback=await snapshot(p);
  assert.equal(fallback.data.library.membership.c,'uncategorized');
  assert.deepEqual(fallback.data.library.words,before.data.library.words);
  const stale=await context.newPage();
@@ -103,7 +91,7 @@ try{
  await click('ذخیره تنظیمات',stale);
  await stale.getByText(/داده‌ها در پنجره دیگری/).waitFor();
  await p.reload();
- assert.equal((await exported()).data.library.engine.policy.newCardsPerDay,75);
+ assert.equal((await snapshot(p)).data.library.engine.policy.newCardsPerDay,75);
  assert.deepEqual(requests,[]);
  assert.deepEqual(errors,[]);
  console.log('Legacy migration, reviewed move, method roundtrip, cross-category due order, undo, safe deletion and tab conflict passed');

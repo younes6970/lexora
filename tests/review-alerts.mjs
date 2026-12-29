@@ -1,6 +1,6 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {seed,snapshot} from './local-fixture.mjs';
 
 const browser=await chromium.launch({executablePath:process.env.LEXORA_BROWSER_PATH});
 const url=process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175';
@@ -14,7 +14,8 @@ async function setup(){
  await page.clock.setFixedTime(now);
  await page.addInitScript(()=>{
   window.jobs=[];
-  window.Notification=class {static permission='granted';static async requestPermission(){return 'granted'}};
+  window.permissionRequests=0;window.allow=false;
+  window.Notification=class {static permission='default';static async requestPermission(){window.permissionRequests++;return this.permission=window.allow?'granted':'denied'}};
   const subscription={endpoint:'https://example.invalid/mock',unsubscribe:async()=>true};
   navigator.serviceWorker.getRegistration=async()=>({active:true,pushManager:{getSubscription:async()=>subscription}});
   const original=window.fetch;
@@ -52,27 +53,42 @@ async function answer(p,label){
  await good.click();
  await p.waitForFunction(old=>document.querySelector('.term')?.innerText!==old,term);
 }
-async function download(p){
- await open(p);
- await p.locator('.backup-pane summary').click();
- const got=p.waitForEvent('download');
- await click(p,'ذخیره پشتیبان');
- const json=JSON.parse(await readFile(await (await got).path(),'utf8'));
- await click(p,'بازگشت');
- return json;
-}
 try{
  const p=await setup();
  await click(p,'واژه‌های نمونه');
  await open(p);
- assert.equal(await p.locator('#settings-alert-permission-hint,#settings-web-push-hint').count(),0);
- await p.getByLabel('اعلان زمان مرور').check();
- await p.locator('#settings-alert-permission-hint').waitFor();
- assert.match(await p.locator('#settings-web-push-hint').innerText(),/زمان‌های مرور و اشتراک اعلان به سرور Web Push ارسال می‌شود/);
- await p.getByLabel('اعلان زمان مرور').uncheck();
- assert.equal(await p.locator('#settings-alert-permission-hint,#settings-web-push-hint').count(),0);
- await p.getByLabel('اعلان زمان مرور').check();
+ const toggle=p.getByLabel('یادآوری هوشمند مرور',{exact:true});
+ const info=p.getByRole('button',{name:'درباره یادآوری هوشمند مرور',exact:true});
+ assert.equal(await toggle.getAttribute('aria-describedby'),null);
+ assert.equal(await p.getByLabel('یادآوری روزانه',{exact:true}).count(),0);
+ assert.ok(await info.evaluate(el=>el.clientWidth>=44&&el.clientHeight>=44));
+ await info.click();
+ const sheet=p.locator('dialog.bottom-sheet');
+ await sheet.waitFor();
+ assert.match(await sheet.innerText(),/صفحهٔ اصلی/);
+ assert.match(await sheet.innerText(),/زمان‌های مرور و اشتراک اعلان به سرور Web Push ارسال می‌شود/);
+ assert.equal(await sheet.getByRole('button').count(),0);
+ await p.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
+ assert.ok(await info.evaluate(el=>document.activeElement===el));
+ assert.equal(await p.evaluate(()=>window.permissionRequests),0);
+ assert.equal(await toggle.isChecked(),false);
+ await toggle.click();
+ await p.getByRole('alert').filter({hasText:/اجازهٔ اعلان داده نشد/}).waitFor();
+ assert.equal(await toggle.isChecked(),false);
+ assert.equal(await p.evaluate(()=>window.permissionRequests),1);
+ await p.evaluate(()=>{window.allow=true;Notification.permission='default'});
+ const jobsBefore=await p.evaluate(()=>window.jobs.length);
+ await toggle.click();
+ await p.waitForFunction(()=>document.querySelector('.notification-option input').checked);
+ assert.equal(await p.evaluate(()=>window.permissionRequests),2);
+ assert.equal(await p.evaluate(()=>window.jobs.length),jobsBefore);
+ await toggle.uncheck();
+ await toggle.click();
+ await p.waitForFunction(()=>document.querySelector('.notification-option input').checked);
+ assert.equal(await p.evaluate(()=>window.permissionRequests),2);
  await click(p,'ذخیره تنظیمات');
+ await p.locator('.settings-page').waitFor({state:'hidden'});
+ assert.equal(await p.evaluate(()=>window.permissionRequests),2);
  await schedule(p,[]);
  await answer(p,/۱۰ دقیقه/);
  await schedule(p,[now+600000]);
@@ -109,28 +125,20 @@ try{
  console.log('Mocked push, grade, undo, switch, 503, offline grading and reconnect passed');
  if(!process.argv.includes('--focused')){
   await select(p,'leitner:1');
-  const saved=await download(p);
+  const saved=await snapshot(p);
   assert.equal(saved.data.library.engine.schedulerId,'leitner:1');
   const clean=await setup();
   await clean.clock.setFixedTime(now+60000);
-  await open(clean);
-  await clean.locator('.backup-pane summary').click();
-  const upload=data=>clean.locator('input[type=file]').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
-  clean.once('dialog',d=>d.accept());
-  await upload(saved);
-  await clean.getByText('نسخه پشتیبان بازیابی شد.').waitFor();
-  await clean.locator('.backup-pane summary').click();
-  await upload({...saved,version:999});
-  await clean.getByRole('alert').waitFor();
-  await click(clean,'بازگشت');
-  assert.deepEqual((await download(clean)).data.library.engine,saved.data.library.engine);
+  await seed(clean,saved);
+  await assert.rejects(seed(clean,{...saved,version:999}),{key:'backup.unsupportedVersion'});
+  assert.deepEqual((await snapshot(clean)).data.library.engine,saved.data.library.engine);
   await clean.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
   await clean.reload();
   await clean.waitForFunction(()=>navigator.serviceWorker.controller!==null);
   await clean.context().setOffline(true);
   await clean.reload();
   await answer(clean,/۳ روز/);
-  console.log('Clean restore, invalid version and offline reopen passed');
+  console.log('Seeded data, invalid version and offline reopen passed');
  }
  assert.deepEqual(errors,[]);
 }finally{await browser.close()}

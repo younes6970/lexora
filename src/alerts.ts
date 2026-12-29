@@ -2,7 +2,7 @@ import {t,LocalizedError} from './i18n.ts';
 import {Capacitor} from '@capacitor/core';
 import {LocalNotifications as local} from '@capacitor/local-notifications';
 
-import {replaceNativeReviews,reviewBase as base,upcoming} from './review-alerts.ts';
+import {replaceNativeReviews,upcoming} from './review-alerts.ts';
 
 const native=Capacitor.isNativePlatform();
 const channelId='reviews';
@@ -10,14 +10,18 @@ const sound=Capacitor.getPlatform()==='ios'?'default':undefined;
 const body=t('alerts.reviewBody');
 const denied=t('alerts.denied');
 
-export async function prepareAlerts(){
+export async function prepareAlerts({request=true,review=true}={}){
  if(native){
-  if((await local.requestPermissions()).display!=='granted')throw new LocalizedError('alerts.denied');
-  if(Capacitor.getPlatform()==='android')
+  if(!Capacitor.isPluginAvailable('LocalNotifications'))throw new LocalizedError('alerts.nativeUnavailable');
+  let permission=await local.checkPermissions();
+  if(permission.display!=='granted'&&request)permission=await local.requestPermissions();
+  if(permission.display!=='granted')throw new LocalizedError('alerts.denied');
+  if(review&&Capacitor.getPlatform()==='android')
    await local.createChannel({id:channelId,name:t('alerts.channel'),importance:5,vibration:true});
  }else{
   if(!isSecureContext||!('Notification' in window))throw new LocalizedError('alerts.unsupported');
-  if(await Notification.requestPermission()!=='granted')throw new LocalizedError('alerts.denied');
+  const permission=Notification.permission==='granted'||!request?Notification.permission:await Notification.requestPermission();
+  if(permission!=='granted')throw new LocalizedError('alerts.denied');
  }
 }
 async function registration(){
@@ -29,12 +33,6 @@ async function display(message:string){
  if(reg?.active)await reg.showNotification('Lexora',options);
  else new Notification('Lexora',options);
 }
-export async function testAlert(){
- await prepareAlerts();
- if(native)await local.schedule({notifications:[{id:base-1,title:'Lexora',body:t('alerts.testBody'),sound,channelId}]});
- else await display(t('alerts.testBody'));
-}
-
 async function syncPush(times:readonly number[],enabled:boolean,stopped:()=>boolean){
  const reg=await registration();
  if(!reg?.active||!reg.pushManager)return false;

@@ -1,3 +1,4 @@
+import {snapshot} from './local-fixture.mjs';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -72,30 +73,23 @@ try{
  await context.setOffline(true);
  await page.reload();await page.getByRole('heading',{name:'امروز'}).waitFor();
  await page.getByRole('button',{name:'واژه‌های من'}).click();await page.locator('#search').fill('notebook');await page.getByRole('button',{name:/Notebook/}).waitFor();
- // Backup export and import intentionally run while completely offline.
+ // The read-only preview must also work offline.
  await page.getByRole('button',{name:'تنظیمات'}).click();
  await page.getByText('FSRS-7 (پیشنهادی)',{exact:true}).waitFor();
- assert.equal(await page.locator('#settings-alert-permission-hint,#settings-web-push-hint,#reminder-time').count(),0);
- assert.equal(await page.locator('.settings-tests[open]').count(),0);
- assert.ok(!(await page.getByRole('button',{name:'آزمایش اعلان'}).isVisible()));
- await page.locator('.settings-tests summary').click();
- await page.evaluate(()=>{
-  speechSynthesis.getVoices=()=>[];
-  speechSynthesis.speak=u=>{window.spoken=[u.text,u.lang]};
-  Notification.requestPermission=async()=> 'granted';
-  ServiceWorkerRegistration.prototype.showNotification=async function(title,options){window.alertTest=[title,options.silent]};
- });
- await page.getByRole('button',{name:'پخش تلفظ'}).click();
- assert.deepEqual(await page.evaluate(()=>window.spoken),['Hello','en-US']);
- await page.getByRole('button',{name:'آزمایش اعلان'}).click();
- await page.waitForFunction(()=>window.alertTest);
- assert.deepEqual(await page.evaluate(()=>window.alertTest),['Lexora',false]);
- await page.locator('.backup-pane summary').click();
- const dlPromise=page.waitForEvent('download');await page.getByRole('button',{name:'ذخیره پشتیبان'}).click();
- const download=await dlPromise;assert.equal(download.suggestedFilename(),'lexora-backup.json');
- const bytes=await readFile(await download.path());const saved=JSON.parse(bytes.toString('utf8'));
- assert.equal(saved.format,'lexora-backup');assert.ok(saved.data.library.words.some(w=>w.english==='Notebook'));
- assert.ok(saved.data.library.engine.events.length>0);
+ assert.equal(await page.locator('#reminder-time').count(),0);
+ assert.equal(await page.locator('.notification-settings').getByText(/Web Push/).count(),0);
+ assert.equal(await page.getByText('آزمایش‌ها',{exact:true}).count(),0);
+ const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
+ assert.equal(await page.locator('.app-version bdi').innerText(),pkg.version);
+ const backup=page.locator('.backup-pane');
+ const before=await snapshot(page);
+ assert.equal(await backup.locator('summary small').innerText(),'به‌زودی');
+ await backup.locator('summary').tap();
+ assert.equal(await backup.locator('li').count(),3);
+ assert.match(await backup.innerText(),/JSON/);
+ assert.equal(await backup.locator('button,input,a,form').count(),0);
+ await backup.locator('summary').tap();
+ assert.deepEqual((await snapshot(page)).data,before.data);
  await page.getByRole('button',{name:'بازگشت',exact:true}).click();
  await page.getByRole('button',{name:/Notebook/}).click();
  const deleteButton=page.getByRole('button',{name:'حذف واژه'});
@@ -108,23 +102,6 @@ try{
  assert.equal(await page.locator('#term').inputValue(),'Notebook');
  page.once('dialog',d=>d.accept());await deleteButton.click();
  await page.getByText('واژه‌ای پیدا نشد.').waitFor();
- await page.getByRole('button',{name:'تنظیمات'}).click();await page.locator('.backup-pane summary').click();
- // Reject malformed JSON before any confirmation or local write.
- await page.locator('input[type=file]').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('bad')});
- await page.getByRole('alert').waitFor();
- page.once('dialog',d=>d.dismiss());
- await page.locator('input[type=file]').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:bytes});
- await page.waitForTimeout(300);
- // Accept a valid backup only after explicit confirmation.
- page.once('dialog',d=>d.accept());await page.locator('input[type=file]').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:bytes});
- await page.getByText('نسخه پشتیبان بازیابی شد.').waitFor();
- await page.getByRole('button',{name:'بازگشت',exact:true}).click();
- await page.getByRole('button',{name:/Notebook/}).waitFor();
- // Previous-state retention: return to the deleted-word state on explicit restore.
- await page.getByRole('button',{name:'تنظیمات'}).click();await page.locator('.backup-pane summary').click();
- page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'بازیابی نسخه قبلی'}).click();
- await page.getByText('نسخه محلی قبلی بازگردانده شد.').waitFor();
- await page.getByRole('button',{name:'بازگشت',exact:true}).click();await page.getByText('واژه‌ای پیدا نشد.').waitFor();
  await context.setOffline(false);
  assert.deepEqual(errors,[]);
  // The no-ready-cards state is not a disabled start button or a false progress goal.
@@ -135,14 +112,27 @@ try{
   await p.goto(url);await click('اولین واژه‌ات را اضافه کن');
   await p.locator('#term').fill('Window');await p.locator('#meaning').fill('پنجره');
   await p.getByText('جزئیات اختیاری',{exact:true}).click();
-  await p.getByLabel('تمرین شنیداری',{exact:true}).check();
+  const listening=p.getByLabel('تمرین شنیداری',{exact:true});
+  assert.match(await p.locator('#editor-listening-purpose').innerText(),/کارت جدا/);
+  assert.match(await p.locator('#editor-listening-hint').innerText(),/آفلاین.*اینترنت/);
+  await rest.setOffline(true);
+  await click('درباره تمرین شنیداری');
+  const guide=p.getByRole('dialog',{name:'تمرین شنیداری',exact:true});
+  await guide.waitFor();
+  assert.match(await guide.innerText(),/ارسال کند/);
+  assert.ok(await guide.locator('.sheet-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await p.keyboard.press('Escape');
+  await guide.waitFor({state:'hidden'});
+  assert.equal(await listening.isChecked(),false);
+  assert.equal(await p.locator('#term').inputValue(),'Window');
+  await rest.setOffline(false);
+  await listening.check();
   await p.getByText('پاسخ‌ها را با «،» جدا کن.',{exact:true}).waitFor();
   assert.equal(await p.getByText('پاسخ‌ها را با «،» جدا کن.',{exact:true}).count(),1);
   assert.equal(await p.getByLabel('پاسخ‌های دیگر (انگلیسی)').getAttribute('aria-describedby'),'editor-alternatives-hint');
   assert.equal(await p.getByLabel('معنی‌های دیگر (فارسی)').getAttribute('aria-describedby'),'editor-alternatives-hint');
   await p.getByLabel('پاسخ‌های دیگر (انگلیسی)').fill('opening، casement');
   await p.getByLabel('معنی‌های دیگر (فارسی)').fill('دریچه، روزنه');
-  assert.match(await p.locator('#editor-listening-hint').innerText(),/ارسال کند/);
   await p.locator('#example').fill('Open the window.');
   await p.getByLabel('جمله با جای خالی').fill('Open the ___.');
   await click('ذخیره واژه');await p.getByRole('alert').filter({hasText:'برای تمرین جای خالی، جمله و پاسخ هر دو ضروری هستند.'}).waitFor();
@@ -203,5 +193,5 @@ try{
   await p.keyboard.press('Escape');
  }finally{await rest.close()}
  assert.deepEqual(errors,[]);
- console.log('Mobile Chromium smoke passed: all four card modes, simplified review and finish, RTL bounds, hidden answer, actual grade intervals, resume, undo, local vocabulary, offline reopen and backup recovery. No page errors.');
+ console.log('Mobile Chromium smoke passed: all four card modes, simplified review and finish, RTL bounds, hidden answer, actual grade intervals, resume, undo, local vocabulary, offline reopen and read-only transfer preview. No page errors.');
 }finally{await browser.close()}

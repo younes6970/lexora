@@ -1,3 +1,4 @@
+import {seed,snapshot} from './local-fixture.mjs';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -40,26 +41,19 @@ try{
    // Import a valid older backup with an allowance outside the new UI choices.
    const fixture=JSON.parse(await readFile(new URL('./fixtures/fsrs-v1.json',import.meta.url),'utf8'));
    fixture.data.library.engine.policy.newCardsPerDay=20;
-   await p.locator('.backup-pane summary').click();
-   p.once('dialog',d=>d.accept());
-   await p.locator('input[type=file]').setInputFiles({name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});
-   await p.getByText('نسخه پشتیبان بازیابی شد.').waitFor();
+   await seed(p,fixture);await open();
    assert.deepEqual(await radios.evaluateAll(els=>els.map(el=>el.value)),[...presets,'20']);
    assert.equal(await selected.inputValue(),'20');
    await choose('75');await choose('20');await save();
    await p.reload();await open();assert.equal(await selected.inputValue(),'20');
    // Saving an unrelated setting cannot silently clamp or round an imported cap.
-   await p.locator('.backup-pane summary').click();
-   const got=p.waitForEvent('download');await click('ذخیره پشتیبان');
-   const old=JSON.parse(await readFile(await (await got).path(),'utf8'));
+   const old=await snapshot(p);
    assert.equal(old.data.library.engine.policy.newCardsPerDay,20);
    assert.deepEqual(old.data.library.engine.events,fixture.data.library.engine.events);
    await choose('75');await save();await open();
    assert.deepEqual(await radios.evaluateAll(els=>els.map(el=>el.value)),presets);
    assert.equal(await selected.inputValue(),'75');
-   await p.locator('.backup-pane summary').click();
-   const next=p.waitForEvent('download');await click('ذخیره پشتیبان');
-   const current=JSON.parse(await readFile(await (await next).path(),'utf8'));
+   const current=await snapshot(p);
    assert.equal(current.data.library.engine.policy.newCardsPerDay,75);
    assert.deepEqual(current.data.library.engine.events,old.data.library.engine.events);
 
@@ -70,9 +64,7 @@ try{
     const id=String(i).padStart(3,'0');
     large=saveWord(large,{id,english:'Test '+id,persian:'واژه '+id},at);
    }
-   p.once('dialog',d=>d.accept());
-   await p.locator('input[type=file]').setInputFiles({name:'large.json',mimeType:'application/json',buffer:Buffer.from(serializeBackup(large,at))});
-   await p.getByText('نسخه پشتیبان بازیابی شد.').waitFor();
+   await seed(p,JSON.parse(serializeBackup(large,at)));await open();
    await choose('75');await save();
    assert.equal(await p.locator('.hero .due').innerText(),'۷۵');
    await open();await choose('100');await save();

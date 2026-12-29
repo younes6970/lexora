@@ -29,6 +29,13 @@ const guides={
  },
 } satisfies Record<SchedulerId,Record<'overview'|'mechanism'|'example'|'fit',string>>;
 
+export function InfoButton({label,onClick,disabled=false}:{label:string;onClick:()=>void;disabled?:boolean}){
+ return <button type="button" className="method-info" aria-haspopup="dialog" aria-label={label} disabled={disabled}
+  onClick={e=>{e.currentTarget.focus({preventScroll:true});onClick()}}>
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r=".7" fill="currentColor" stroke="none"/></svg>
+ </button>;
+}
+
 export function MethodInfo({method,onClose}:{method:SchedulerId;onClose:()=>void}){
  const title=methods.find(item=>item.id===method)!.title;
  const guide=guides[method];

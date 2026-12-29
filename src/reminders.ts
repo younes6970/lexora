@@ -5,8 +5,7 @@ const ID=77101;
 export async function scheduleReminder(time:string):Promise<void>{
  if(!Capacitor.isNativePlatform())throw new LocalizedError('reminders.nativeOnly');
  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new LocalizedError('reminders.invalidTime');
- let permission=await LocalNotifications.checkPermissions();
- if(permission.display!=='granted')permission=await LocalNotifications.requestPermissions();
+ const permission=await LocalNotifications.checkPermissions();
  if(permission.display!=='granted')throw new LocalizedError('reminders.denied');
  const [hour,minute]=time.split(':').map(Number);
  await LocalNotifications.cancel({notifications:[{id:ID}]});
