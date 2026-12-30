@@ -6,6 +6,8 @@ import {version} from '../package.json';
 import {ensureLaunchProfile} from './storage.ts';
 import {applyTheme,getSavedTheme} from './theme.ts';
 import {t,uiLocale} from './i18n.ts';
+// Include the shared palette in Vite’s module graph before mounting the app.
+import './theme.css';
 import './controls.css';
 import './style.css';
 import './hero.css';

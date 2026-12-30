@@ -23,7 +23,7 @@ The web build generates a versioned service worker that caches the built app she
 
 ## Appearance
 
-Ink & Apricot: all UI colors are semantic tokens in `public/theme.css`. Light is the default; Settings previews Light/Dark and saves the device-local choice on Save, without changing the study record for an appearance-only edit. The bootstrap applies the saved value before app rendering. PWA browser chrome and supported native system bars follow it; fixed launcher/splash artwork uses the light brand palette. Native bridge availability and startup appearance must be verified on actual devices.
+Ink & Apricot: all UI colors are semantic tokens in `src/theme.css`. Light is the default; Settings previews Light/Dark and saves the device-local choice on Save, without changing the study record for an appearance-only edit. The bootstrap applies the saved value before app rendering, and Vite loads the theme tokens through the main CSS import rather than a standalone public stylesheet. PWA browser chrome and supported native system bars follow it; fixed launcher/splash artwork uses the light brand palette. Native bridge availability and startup appearance must be verified on actual devices.
 
 ## Backup and migration
 

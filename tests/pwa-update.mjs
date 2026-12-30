@@ -39,6 +39,14 @@ try{
  await p.locator('.review-heading small').getByText(/۲/).waitFor();
  await p.locator('.review-head button').first().click();
  await p.locator('.hero button:enabled').waitFor();
+ // Previous versions with the appearance picker must carry its saved choice across the update.
+ await p.getByRole('button',{name:'تنظیمات',exact:true}).click();
+ const canSetTheme=await p.getByRole('radio',{name:'تاریک',exact:true}).count()>0;
+ if(canSetTheme){
+  await p.getByRole('radio',{name:'تاریک',exact:true}).check();
+  await p.getByRole('button',{name:'ذخیره تنظیمات',exact:true}).click();
+ }else await p.locator('.settings-page header button').first().click();
+ await p.locator('.settings-page').waitFor({state:'hidden'});
  const storedBefore=(await snapshot(p)).data;
  const before=await p.evaluate(()=>caches.keys());
  root='dist';
@@ -66,6 +74,8 @@ try{
  await p.goto(url+'?reopen=offline',{timeout:10000,waitUntil:'domcontentloaded'});
  assert.equal(await p.locator('header .brand').innerText(),BRAND_WORDMARK+'.');
  assert.ok((await p.title()).startsWith(BRAND_NAME));
+ assert.equal(await p.locator('html').getAttribute('data-theme'),canSetTheme?'dark':'light');
+ assert.equal(await p.locator('html').evaluate(e=>getComputedStyle(e).getPropertyValue('--color-primary').trim().toUpperCase()),canSetTheme?'#A6B1FF':'#4054D6');
  assert.deepEqual((await snapshot(p)).data,storedBefore);
  await p.getByRole('button',{name:'تنظیمات',exact:true}).click();
  assert.equal(await p.locator('.brand-tagline').innerText(),BRAND_TAGLINE);

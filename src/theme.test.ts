@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {normalizeTheme,THEME_KEY} from './theme.ts';
 
-const css=readFileSync(new URL('../public/theme.css',import.meta.url),'utf8');
+const css=readFileSync(new URL('./theme.css',import.meta.url),'utf8');
 const readTokens=(block:string)=>Object.fromEntries([...block.matchAll(/--color-([\w-]+):\s*(#[\da-f]{6,8})\s*;/gi)].map(m=>[m[1],m[2]]));
 const light=readTokens(css.split(':root[data-theme="dark"]')[0]!);
 const dark=readTokens(css.split(':root[data-theme="dark"]')[1]!);
