@@ -133,6 +133,12 @@ try{
   await page.locator('#category-name').fill('آزمون');
   await click('افزودن');
   await page.locator('.category-row strong').getByText('آزمون').waitFor();
+  await click('افزودن واژه به آزمون');
+  await page.locator('#word-form').waitFor();
+  assert.equal(await page.locator('.category-select option:checked').innerText(),'آزمون');
+  await page.evaluate(()=>window.back());
+  await page.locator('#word-form').waitFor({state:'hidden'});
+  assert.ok(await page.locator('.category-page').isVisible());
   await page.evaluate(()=>window.back());
   await page.locator('dialog').waitFor({state:'hidden'});
   await page.locator('#search').waitFor();

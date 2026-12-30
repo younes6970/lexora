@@ -1,5 +1,5 @@
 import {t,formatNumber} from './i18n.ts';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {useLayerViewport} from './Sheet.tsx';
 import {useCategoryDrag} from './useCategoryDrag.ts';
 import {normalizeAnswer} from './lexora-learning-engine.ts';
@@ -21,8 +21,16 @@ export function CategorySelect({categories,value,onChange,label,placeholder,disa
  </span>;
 }
 
-export function CategoryManager({data,save,busy,onClose}:Props&{onClose:()=>void}){
- const {categories}=data.library;
+export function CategoryManager({data,save,busy,onClose,onAddWord}:Props&{onClose:()=>void;onAddWord:(categoryId:string)=>void}){
+ const {categories,words,membership}=data.library;
+ const wordCounts=useMemo(()=>{
+  const counts=new Map<string,number>();
+  for(const word of words){
+   const id=membership[word.id]??FALLBACK_ID;
+   counts.set(id,(counts.get(id)??0)+1);
+  }
+  return counts;
+ },[words,membership]);
  const [name,setName]=useState(''),[editing,setEditing]=useState('');
  const reset=()=>{setName('');setEditing('')};
  const page=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null),input=useRef<HTMLInputElement>(null);
@@ -35,7 +43,7 @@ export function CategoryManager({data,save,busy,onClose}:Props&{onClose:()=>void
  },[]);
  useEffect(()=>{
   // Saving can disable the focused button and move focus back to the document.
-  const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!busy&&!drag.cancel())onClose()};
+  const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.defaultPrevented&&!busy&&!document.querySelector('dialog[open]')&&!drag.cancel())onClose()};
   window.addEventListener('keydown',escape);
   return ()=>window.removeEventListener('keydown',escape);
  },[busy,drag.cancel,onClose]);
@@ -56,8 +64,17 @@ export function CategoryManager({data,save,busy,onClose}:Props&{onClose:()=>void
      disabled={busy||categories.length===1} {...drag.handle(i)}>
      <svg aria-hidden="true" viewBox="0 0 24 24">{[6,12,18].map(y=><g key={y}><circle cx="9" cy={y} r="1.6"/><circle cx="15" cy={y} r="1.6"/></g>)}</svg>
     </button>
-    <strong dir="auto">{categoryName(c)}</strong>
-    {c.id!==FALLBACK_ID&&<div className="category-tools">
+    <div className="category-summary">
+     <strong dir="auto">{categoryName(c)}</strong>
+     <small className="category-count">{t('vocab.count.words',{count:fa(wordCounts.get(c.id)??0)})}</small>
+    </div>
+    <div className="category-tools">
+     <button type="button" className="category-add-word" aria-haspopup="dialog" aria-label={t('categories.addWord',{name:categoryName(c)})} disabled={busy} onClick={e=>{
+      drag.cancel();e.currentTarget.focus({preventScroll:true});onAddWord(c.id);
+     }}>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>
+     </button>
+     {c.id!==FALLBACK_ID&&<>
      <button aria-label={t('categories.rename')} disabled={busy} onClick={()=>{setEditing(c.id);setName(c.name);input.current?.focus()}}>
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>
      </button>
@@ -68,7 +85,8 @@ export function CategoryManager({data,save,busy,onClose}:Props&{onClose:()=>void
      }}>
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 13q0 2 2 2h8q2 0 2-2l1-13M10 10v7m4-7v7"/></svg>
      </button>
-    </div>}
+    </>}
+    </div>
    </div>)}
    </div>
   </div>

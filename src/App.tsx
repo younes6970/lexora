@@ -308,7 +308,7 @@ function ReviewCompletion({count,nextDue,busy,onFinish,onUndo}:{count:number;nex
 }
 
 export default function App(){
- const [filter,setFilter]=useState(''),[managing,setManaging]=useState(false);
+ const [filter,setFilter]=useState(''),[managing,setManaging]=useState(false),[editorCategory,setEditorCategory]=useState<string|undefined>(undefined);
  const [record,setRecord]=useState<RecordData|null>(null),[engine,setEngine]=useState<LearningEngine|null>(null),[fatal,setFatal]=useState(''),[tab,setTab]=useState<'today'|'words'>('today'),[editor,setEditor]=useState<string|null|undefined>(undefined),[settings,setSettings]=useState(false),[settingsSaving,setSettingsSaving]=useState(false),[reviewOpen,setReviewOpen]=useState(false),[search,setSearch]=useState(''),[toast,setToast]=useState(''),[busy,setBusy]=useState(false),[clock,setClock]=useState(nowISO);
  const [ipaOpen,setIpaOpen]=useState(false);
  const [listeningInfo,setListeningInfo]=useState(false);
@@ -390,6 +390,7 @@ export default function App(){
  let preview:Readonly<Record<GradeName,string>>|undefined;
  if(card&&snap&&session?.revealed){try{preview=engine.preview(snap,card.seed.id,clock)}catch{}}
  const selectedWord=data.library.words.find(w=>w.id===editor);
+ const openNewWord=(category?:string)=>{setEditorCategory(category??(tab==='words'&&activeFilter||FALLBACK_ID));setEditor(null)};
  return <><div className="app" hidden={settings||managing}>
  <header><button ref={settingsTrigger} className="icon" aria-label={t('common.settings')} onClick={()=>setSettings(true)}><Icon name="settings"/></button><Brand/></header>
  <main>{tab==='today'?<>
@@ -401,7 +402,7 @@ export default function App(){
    {stats&&!available&&q?.nextDueAt&&<p>{t('today.nextDue',{when:relative(q.nextDueAt,clock)})}</p>}
   </div><div className="card-art" aria-hidden="true"><span>Aa</span></div></div>
   {canResume||available>0?<button className="primary" disabled={busy} onClick={()=>void start()}>{canResume?t('today.resume'):t('today.start')}</button>:
-   !data.library.words.length?<button className="primary" disabled={busy} onClick={()=>setEditor(null)}>{t('today.firstWord')}</button>:null}
+   !data.library.words.length?<button className="primary" disabled={busy} onClick={()=>openNewWord()}>{t('today.firstWord')}</button>:null}
  </section>
  {stats&&(data.library.words.length>0||reviewed>0)&&<div className="progress-info"><b>{t('today.reviewedCount',{count:fa(reviewed)})}</b></div>}
  {!stats&&<p className="error" role="alert">{t('today.clockWarning')}</p>}
@@ -412,7 +413,7 @@ export default function App(){
  </>}</main>
  <nav aria-label={t('nav.label')}>
   <button className="tab" aria-label={t('nav.today')} aria-current={tab==='today'?'page':'false'} onClick={()=>setTab('today')}><Icon name="home"/></button>
-  <button className="addfab" aria-label={t('nav.addWord')} onClick={()=>setEditor(null)}><Icon name="plus"/></button>
+  <button className="addfab" aria-label={t('nav.addWord')} onClick={()=>openNewWord()}><Icon name="plus"/></button>
   <button className="tab" aria-label={t('common.myWords')} aria-current={tab==='words'?'page':'false'} onClick={()=>setTab('words')}><Icon name="words"/></button>
  </nav>
  </div>
@@ -432,8 +433,8 @@ export default function App(){
  <button className="primary" disabled={busy} onClick={()=>void commit(d=>reveal(d))}>{t('review.reveal')}</button>}</div>
  </>}
  </section>}
- {managing&&<CategoryManager data={data} busy={busy} save={commit} onClose={()=>setManaging(false)}/>}
- {editor!==undefined&&<WordEditor ipaOpen={ipaOpen} setIpaOpen={setIpaOpen} onListeningInfo={()=>setListeningInfo(true)} categories={data.library.categories} initialCategory={selectedWord?data.library.membership[selectedWord.id]!:(tab==='words'&&activeFilter||FALLBACK_ID)} key={editor??'new'} word={selectedWord} busy={busy} onClose={()=>setEditor(undefined)} onSave={async(w,reset,category)=>{if(await commit(d=>{
+ {managing&&<CategoryManager data={data} busy={busy} save={commit} onClose={()=>setManaging(false)} onAddWord={openNewWord}/>}
+ {editor!==undefined&&<WordEditor ipaOpen={ipaOpen} setIpaOpen={setIpaOpen} onListeningInfo={()=>setListeningInfo(true)} categories={data.library.categories} initialCategory={selectedWord?data.library.membership[selectedWord.id]!:(editorCategory??FALLBACK_ID)} key={editor??'new'} word={selectedWord} busy={busy} onClose={()=>setEditor(undefined)} onSave={async(w,reset,category)=>{if(await commit(d=>{
    const saved=w===selectedWord?d:saveWord(d,w,nowISO(),reset);
    return saved.library.membership[w.id]===category?saved:moveWords(saved,[w.id],category);
   },false,true)){setEditor(undefined);notify(t('editor.saved'))}} } onDelete={async id=>{if(await commit(d=>deleteWord(d,id))){setEditor(undefined);notify(t('editor.deleted'))}}}/>}

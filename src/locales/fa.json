@@ -44,6 +44,7 @@
     "backup.shareUnavailable": "اشتراک‌گذاری فایل در این دستگاه در دسترس نیست.",
     "backup.tooLarge": "حجم فایل پشتیبان بیشتر از حد پشتیبانی‌شده است.",
     "backup.unsupportedVersion": "نسخه فایل پشتیبان پشتیبانی نمی‌شود.",
+    "categories.addWord": "افزودن واژه به {name}",
     "categories.all": "همه",
     "categories.confirmDelete": "دستهٔ «{name}» حذف شود؟ واژه‌ها با حفظ سابقه به «{fallback}» منتقل می‌شوند.",
     "categories.destination": "دسته مقصد",
