@@ -213,3 +213,8 @@ header{padding-top:max(18px,env(safe-area-inset-top))}.review{padding-top:max(12
 .backup-pane svg { flex: none; width: 20px; height: 20px; margin-top: 2px; fill: none; stroke: var(--color-primary); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
 .backup-pane li p { margin: 3px 0 0; color: var(--color-muted); font-size: 13px; overflow-wrap: anywhere }
 .backup-pane .thin { margin: 10px 0 0 }
+
+/* Optional authored answers never change the card front or scheduling. */
+.answer-alternatives{max-width:100%;font-size:13px;line-height:1.55;color:var(--color-muted);overflow-wrap:anywhere;direction:rtl}
+.answer-alternatives bdi[lang=en]{font-family:var(--font-english)}
+.review-center:has(.answer-alternatives){flex-shrink:0;min-width:0}

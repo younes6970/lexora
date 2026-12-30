@@ -11,7 +11,7 @@ import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'reac
 import {Capacitor,registerPlugin} from '@capacitor/core';
 import {version as packageVersion} from '../package.json';
 import {App as NativeApp} from '@capacitor/app';
-import {type SchedulerId,getPrompt,validateWord,type LearningEngine,type GradeName,type Prompt} from './lexora-learning-engine.ts';
+import {type SchedulerId,getPrompt,validateWord,normalizeAnswer,type LearningEngine,type GradeName,type Prompt} from './lexora-learning-engine.ts';
 import {type LocalData,type Word,type Settings,nowISO,uid,newLocal,validateLocal,localCount,currentCard,startSession,reveal,grade,undo,endSession,saveWord,deleteWord,testedContentChanged,seedSamples,applyPreferences,prepareEngine} from './domain.ts';
 import {loadLocal,saveLocal,LocalConflict,type RecordData} from './storage.ts';
 import {prepareAlerts,watchAlerts} from './alerts.ts';
@@ -21,6 +21,20 @@ const fa=formatNumber;
 const message=uiMessage;
 const modeName={recognition:t('review.mode.recognition'),production:t('review.mode.production'),listening:t('review.mode.listening'),context:t('review.mode.context')};
 const gradeLabel:Record<GradeName,string>={again:t('review.grade.again'),good:t('review.grade.good'),hard:t('review.grade.hard'),easy:t('review.grade.easy')};
+// Only show authored alternatives after recall; use the same equivalence as the engine.
+function OtherAnswers({prompt}:{prompt:Prompt}){
+ const seen=new Set([normalizeAnswer(prompt.answer,prompt.answerLanguage)]);
+ const alternatives=prompt.acceptedAnswers.filter(answer=>{
+  const normalized=normalizeAnswer(answer,prompt.answerLanguage);
+  if(!normalized||seen.has(normalized))return false;
+  seen.add(normalized);return true;
+ });
+ if(!alternatives.length)return null;
+ return <div className="answer-alternatives">
+  <span>{t('review.otherAnswers')}</span>{' '}
+  <bdi lang={prompt.answerLanguage} dir={prompt.answerLanguage==='en'?'ltr':'rtl'}>{alternatives.join(prompt.answerLanguage==='en'?', ':'، ')}</bdi>
+ </div>;
+}
 function relative(at:string|null,now:string):string{
  if(!at)return t('time.later');
  const delta=Math.max(0,Date.parse(at)-Date.parse(now)),minutes=Math.ceil(delta/60_000);
@@ -411,7 +425,7 @@ export default function App(){
  <div className="review-center"><div className="card-wrap"><div key={card.seed.id+String(session!.revealed)} className={'flash card-enter '+(!session!.revealed&&card.seed.kind!=='listening'?'tap':'')} data-side={session!.revealed?'back':'front'} onClick={()=>{if(!session!.revealed&&card.seed.kind!=='listening')void commit(d=>reveal(d))}}>
  {!session!.revealed&&card.schedule.isNew&&<span className="prompt">{t('review.fresh')}</span>}
  {prompt.question!==null?<div className={'term '+(prompt.questionLanguage==='fa'?'persian-term':'')} dir={prompt.questionLanguage==='fa'?'rtl':'ltr'} lang={prompt.questionLanguage}>{prompt.question}</div>:!session!.revealed?<><div className="term persian-term">{t('review.listen')}</div><Speak term={word!.english} notify={notify}/></>:null}
- {session!.revealed?<><div className={'meaning '+(prompt.answerLanguage==='en'?'english-answer':'')} dir={prompt.answerLanguage==='en'?'ltr':'rtl'} lang={prompt.answerLanguage}>{prompt.answer}</div>{word!.ipa&&<span className="ipa-review" dir="ltr">{word!.ipa}</span>}<Speak term={word!.english} notify={notify}/>
+ {session!.revealed?<><div className={'meaning '+(prompt.answerLanguage==='en'?'english-answer':'')} dir={prompt.answerLanguage==='en'?'ltr':'rtl'} lang={prompt.answerLanguage}>{prompt.answer}</div><OtherAnswers prompt={prompt}/>{word!.ipa&&<span className="ipa-review" dir="ltr">{word!.ipa}</span>}<Speak term={word!.english} notify={notify}/>
  {word!.example&&<div className="example" lang="en">{word!.example}</div>}{word!.exampleTranslation&&<div className="thin" lang="fa" dir="rtl">{word!.exampleTranslation}</div>}</>:card.seed.kind==='context'?<div className="hint">{t('review.contextHint')}</div>:null}
  </div></div></div>
  <div className="review-footer">{session!.revealed?<div className={'grade-row '+(grades.length>2?'expanded':'')}>{grades.map(name=><button key={name} className={'grade '+name} data-grade={name} disabled={busy} onClick={()=>void doGrade(name)}>{gradeLabel[name]}{preview?.[name]&&<small>{relative(preview[name],clock)}</small>}</button>)}</div>:
