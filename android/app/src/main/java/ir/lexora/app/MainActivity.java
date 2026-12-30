@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(DeviceSpeech.class);
         registerPlugin(LexoraHaptics.class);
+        registerPlugin(LexenoAppearance.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

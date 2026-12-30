@@ -21,6 +21,10 @@ Open the development/preview URL. Deployment needs only static files (the conten
 
 The web build generates a versioned service worker that caches the built app shell, local fonts, icons, and static assets. Offline reopen is available after a successful online visit and activation. Native Capacitor bundles the app locally and does not register a service worker. Clearing browser/app data may erase your learning history.
 
+## Appearance
+
+Ink & Apricot: all UI colors are semantic tokens in `public/theme.css`. Light is the default; Settings previews Light/Dark and saves the device-local choice on Save, without changing the study record for an appearance-only edit. The bootstrap applies the saved value before app rendering. PWA browser chrome and supported native system bars follow it; fixed launcher/splash artwork uses the light brand palette. Native bridge availability and startup appearance must be verified on actual devices.
+
 ## Backup and migration
 
 The product was renamed from Lexora to Lexeno. To keep installed users’ data and updates intact, the existing application/bundle ID, WebView origin, IndexedDB database, backup format, native bridge name and service-worker cache namespace are compatibility identifiers, not public branding. Do not rename them without a tested migration. The existing Aa icon and splash mark are name-independent; the new wordmark and slogan use the established visual system.

@@ -4,6 +4,7 @@ import {Capacitor} from '@capacitor/core';
 import App from './App.tsx';
 import {version} from '../package.json';
 import {ensureLaunchProfile} from './storage.ts';
+import {applyTheme,getSavedTheme} from './theme.ts';
 import {t,uiLocale} from './i18n.ts';
 import './controls.css';
 import './style.css';
@@ -11,6 +12,7 @@ import './hero.css';
 document.documentElement.lang=uiLocale.language;
 document.documentElement.dir=uiLocale.direction;
 document.title=t('app.title');
+applyTheme(getSavedTheme());
 // Optional local marker: storage failure must never block personal study.
 void ensureLaunchProfile(version).catch(()=>console.warn('Local launch profile unavailable.'));
 createRoot(document.getElementById('root')!).render(<App/>);

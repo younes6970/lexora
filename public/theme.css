@@ -1,0 +1,100 @@
+/*
+ * Lexeno — Ink & Apricot design tokens.
+ * Semantic color roles, one source for every screen and both appearances.
+ * Keep palette values here; components reference roles, not hex codes.
+ */
+:root {
+  color-scheme: light;
+  --color-background: #FAF8F5;
+  --color-surface: #FFFFFF;
+  --color-text: #19213D;
+  --color-muted: #646B80;
+  --color-primary: #4054D6;
+  --color-on-primary: #FFFFFF;
+  --color-accent: #FFB99A;
+  --color-on-accent: #19213D;
+  --color-success: #267D63;
+  --color-error: #B44752;
+  --color-warning: #8A5E26;
+  --color-border: #828A9F;
+
+  --color-canvas: #ECEEF4;
+  --color-elevated: #F1F3FA;
+  --color-divider: #DCE0EA;
+  --color-primary-soft: #E5E9FF;
+  --color-primary-subtle: #F0F2FF;
+  --color-primary-pressed: #D6DEFF;
+  --color-success-soft: #EAF7F1;
+  --color-error-soft: #FFF0F1;
+  --color-warning-soft: #FFF2DB;
+  --color-disabled: #E3E6EE;
+  --color-disabled-text: #646B80;
+  --color-switch-track: #DCE0EA;
+  --color-switch-thumb: #646B80;
+  --color-review: #EEF1FC;
+  --color-card-front: #F4F6FF;
+  --color-card-layer: #A6B1FF;
+  --color-card-layer-back: #7585E0;
+  --color-hero-start: #4054D6;
+  --color-hero-end: #19213D;
+  --color-hero-glow: #4659D0;
+  --color-on-hero: #FFFFFF;
+  --color-hero-muted: #E4E8FF;
+  --color-art-face: #E5E9FF;
+  --color-art-text: #19213D;
+  --color-art-middle: #A6B1FF;
+  --color-shadow: #19213D24;
+  --color-shadow-subtle: #19213D10;
+  --color-focus-ring: #4054D62B;
+  --color-backdrop: #14182980;
+  --color-nav: #FAF8F5F5;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-background: #141829;
+  --color-surface: #1E2439;
+  --color-text: #F3F4FC;
+  --color-muted: #B4BDD2;
+  --color-primary: #A6B1FF;
+  --color-on-primary: #19213D;
+  --color-accent: #F4AC8F;
+  --color-on-accent: #19213D;
+  --color-success: #78DDB5;
+  --color-error: #FF9FA9;
+  --color-warning: #F3CC85;
+  --color-border: #697590;
+
+  --color-canvas: #101421;
+  --color-elevated: #293149;
+  --color-divider: #38425C;
+  --color-primary-soft: #303D68;
+  --color-primary-subtle: #263153;
+  --color-primary-pressed: #3B4B7D;
+  --color-success-soft: #203D38;
+  --color-error-soft: #48313F;
+  --color-warning-soft: #453A2B;
+  --color-disabled: #38425C;
+  --color-disabled-text: #B4BDD2;
+  --color-switch-track: #38425C;
+  --color-switch-thumb: #F3F4FC;
+  --color-review: #141829;
+  --color-card-front: #263153;
+  --color-card-layer: #5464B0;
+  --color-card-layer-back: #394878;
+  --color-hero-start: #29356F;
+  --color-hero-end: #1E2439;
+  --color-hero-glow: #4054A3;
+  --color-on-hero: #F3F4FC;
+  --color-hero-muted: #D7DFF9;
+  --color-art-face: #E5E9FF;
+  --color-art-text: #19213D;
+  --color-art-middle: #A6B1FF;
+  --color-shadow: #080B1490;
+  --color-shadow-subtle: #080B1450;
+  --color-focus-ring: #A6B1FF40;
+  --color-backdrop: #080B14A6;
+  --color-nav: #141829F5;
+}
+
+html { background: var(--color-background); color: var(--color-text); }

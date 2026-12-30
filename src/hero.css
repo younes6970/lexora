@@ -5,10 +5,10 @@
   margin: 18px 0;
   padding: clamp(16px, 5vw, 24px);
   border-radius: 26px;
-  background: radial-gradient(ellipse at 18% 0%, #514193, transparent 70%),
-              linear-gradient(145deg, #332958, var(--ink));
-  color: white;
-  box-shadow: 0 12px 24px #221b3a1c;
+  background: radial-gradient(ellipse at 18% 0%, var(--color-hero-glow), transparent 70%),
+              linear-gradient(145deg, var(--color-hero-start), var(--color-hero-end));
+  color: var(--color-on-hero);
+  box-shadow: 0 12px 24px var(--color-shadow);
 }
 .hero-figure {
   display: flex;
@@ -21,8 +21,8 @@
 .hero-figure > :empty { display: none }
 .due { font-size: clamp(48px, 16vw, 72px); font-weight: 800; line-height: 1.25 }
 .hero h2 { margin: 0; font-size: clamp(16px, 4.8vw, 20px) }
-.hero p { margin: 4px 0; color: #e0d7fa; font-size: 13px }
-.hero .primary:enabled { background: var(--lime); color: var(--ink) }
+.hero p { margin: 4px 0; color: var(--color-hero-muted); font-size: 13px }
+.hero .primary:enabled { background: var(--color-accent); color: var(--color-on-accent) }
 
 /* Flashcards */
 .card-art {
@@ -43,16 +43,16 @@
   position: absolute;
   inset: 0;
   border-radius: 16% / 13%;
-  box-shadow: 0 8px 18px #120d3233;
+  box-shadow: 0 8px 18px var(--color-shadow);
 }
-.card-art::before { background: var(--lime); transform: translateX(-18%) rotate(-24deg) }
-.card-art::after { background: #a898ff; transform: translateX(-8%) rotate(-12deg) }
+.card-art::before { background: var(--color-accent); transform: translateX(-18%) rotate(-24deg) }
+.card-art::after { background: var(--color-art-middle); transform: translateX(-8%) rotate(-12deg) }
 .card-art span {
   z-index: 1;
   display: grid;
   place-items: center;
-  background: linear-gradient(145deg, white, #e8e1ff);
-  color: #38287d;
+  background: var(--color-art-face);
+  color: var(--color-art-text);
   font: bold 36px Arial, sans-serif;
   font-size: 44cqw;
   letter-spacing: -.06em;

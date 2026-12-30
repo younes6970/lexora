@@ -109,7 +109,10 @@ try{
  try{
   const p=await rest.newPage();p.on('pageerror',e=>errors.push(e.message));
   const click=name=>p.getByRole('button',{name,exact:true}).click();
-  await p.goto(url);await click('اولین واژه‌ات را اضافه کن');
+  await p.goto(url);await click('تنظیمات');
+  await p.getByRole('radio',{name:'تاریک',exact:true}).check();
+  await click('ذخیره تنظیمات');await p.locator('.settings-page').waitFor({state:'hidden'});
+  await click('اولین واژه‌ات را اضافه کن');
   await p.locator('#term').fill('Window');await p.locator('#meaning').fill('پنجره');
   await p.getByText('جزئیات اختیاری',{exact:true}).click();
   const listening=p.getByLabel('تمرین شنیداری',{exact:true});
@@ -149,10 +152,9 @@ try{
   for(let i=erased.length;i<6;i++)await click('لغو آخرین ویرایش');
   assert.equal(await draft.inputValue(),'/wɪnd/');
   await draft.evaluate(el=>el.setSelectionRange(3,3));
-  await p.emulateMedia({colorScheme:'dark'});
+  await p.emulateMedia({colorScheme:'light'});
   assert.equal(await pad.evaluate(el=>getComputedStyle(el).colorScheme),'dark');
   assert.ok(await pad.locator('.ipa-grid').evaluate(el=>el.scrollHeight>el.clientHeight));
-  await p.emulateMedia({colorScheme:'light'});
   await click('لغو آخرین ویرایش');
   assert.equal(await draft.inputValue(),'/wnd/');
   await pad.getByRole('button',{name:'ɪ',exact:true}).tap();

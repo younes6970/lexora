@@ -12,7 +12,7 @@ try{
    if(os==='android')window.androidBridge={};
    else window.webkit={messageHandlers:{bridge:{}}};
    const methods={...(os==='android'?{LexoraHaptics:['tap']}:{Haptics:['impact']}),App:['getInfo','addListener','removeListener','minimizeApp'],DeviceSpeech:['speak'],
-    LocalNotifications:['checkPermissions','requestPermissions','createChannel','schedule','getPending','cancel']};
+    LexenoAppearance:['apply'],LocalNotifications:['checkPermissions','requestPermissions','createChannel','schedule','getPending','cancel']};
    window.calls=[];
    window.Capacitor={
     PluginHeaders:Object.entries(methods).map(([name,names])=>({name,methods:names.map(name=>({name,rtype:name==='addListener'?'callback':'promise'}))})),
@@ -30,6 +30,11 @@ try{
   const click=name=>page.getByRole('button',{name,exact:true}).click();
   await page.goto(process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175');
   await click('تنظیمات');
+  await page.waitForFunction(()=>window.calls.some(c=>c.plugin==='LexenoAppearance'&&c.options.theme==='light'));
+  await page.getByRole('radio',{name:'تاریک',exact:true}).check();
+  await page.waitForFunction(()=>window.calls.some(c=>c.plugin==='LexenoAppearance'&&c.options.theme==='dark'&&c.options.background==='#141829'));
+  await page.getByRole('radio',{name:'روشن',exact:true}).check();
+  await page.waitForFunction(()=>window.calls.filter(c=>c.plugin==='LexenoAppearance'&&c.options.theme==='light').length>=2);
   const info=page.getByRole('button',{name:'درباره روش FSRS-7 (پیشنهادی)',exact:true});
   await info.click();
   await page.locator('dialog.bottom-sheet').waitFor();

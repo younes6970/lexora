@@ -6,11 +6,11 @@
  font-weight:400; letter-spacing:normal;
 }
 .ipa-entry #ipa,.ipa-review {font-size:18px}
-.ipa-review {color:var(--muted);overflow-wrap:anywhere;max-width:100%}
+.ipa-review {color:var(--color-muted);overflow-wrap:anywhere;max-width:100%}
 dialog.bottom-sheet:has(.ipa-pad) {
- --ipa-surface:var(--white);--ipa-panel:#efedf5;--ipa-preview:#f7f5ff;--ipa-edge:#e0dbea;
- --ipa-key:var(--white);--ipa-key-shadow:#d2cddd;--ipa-accent:var(--purple);--ipa-pressed:#dfd7ff;
- --ipa-text:var(--ink);--ipa-muted:var(--muted);--ipa-error:#963b4f;
+ --ipa-surface:var(--color-surface);--ipa-panel:var(--color-elevated);--ipa-preview:var(--color-primary-subtle);--ipa-edge:var(--color-border);
+ --ipa-key:var(--color-surface);--ipa-key-shadow:var(--color-divider);--ipa-accent:var(--color-primary);--ipa-pressed:var(--color-primary-pressed);
+ --ipa-text:var(--color-text);--ipa-muted:var(--color-muted);--ipa-error:var(--color-error);
  background:var(--ipa-surface);color:var(--ipa-text);
 }
 .bottom-sheet:has(.ipa-pad) .sheet-body {padding:10px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));display:flex;flex-direction:column}
@@ -23,9 +23,9 @@ dialog.bottom-sheet:has(.ipa-pad) {
 .ipa-preview {display:flex;flex-direction:column;gap:6px;flex:none}
 .ipa-word {text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 19px/26px Arial,sans-serif}
 .ipa-display {background:var(--ipa-preview);border:1px solid var(--ipa-edge);border-radius:16px;min-width:0}
-.ipa-display:focus-within {border-color:var(--ipa-accent);box-shadow:0 0 0 2px #513acf12}
+.ipa-display:focus-within {border-color:var(--ipa-accent);box-shadow:0 0 0 2px var(--color-focus-ring)}
 .ipa-pad .ipa-display input[dir][inputmode] {font-size:28px;caret-color:var(--ipa-accent);height:58px;padding:4px 10px;text-align:center;border:0;background:transparent;box-shadow:none;color:var(--ipa-text)}
-.ipa-display input::placeholder {color:var(--ipa-muted);opacity:.75}
+.ipa-display input::placeholder {color:var(--ipa-muted);opacity:1}
 .ipa-limit {color:var(--ipa-error);font-size:12px;text-align:center}
 .ipa-pad button {position:relative;display:grid;place-items:center;border-radius:10px;min-height:44px;min-width:44px;padding:0 2px;background:var(--ipa-panel);color:var(--ipa-text);touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:background .12s, transform .12s, box-shadow .12s}
 .ipa-edit-tools {display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -36,7 +36,7 @@ dialog.bottom-sheet:has(.ipa-pad) {
 .ipa-tabs {display:flex;align-items:center;flex:none;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:6px;gap:4px;padding-block:2px}
 .ipa-tabs::-webkit-scrollbar {display:none}
 .ipa-tabs button {font-size:13px;font-weight:700;color:var(--ipa-muted);background:transparent;white-space:nowrap;flex:none;padding-inline:12px;border-radius:22px}
-.ipa-tabs button[aria-pressed=true] {background:var(--purple);color:white}
+.ipa-tabs button[aria-pressed=true] {background:var(--color-primary);color:var(--color-on-primary)}
 .ipa-keyboard {display:flex;flex-direction:column;flex:1;min-height:120px;gap:6px;background:var(--ipa-panel);border:1px solid var(--ipa-edge);border-radius:18px;padding:6px;overflow:hidden}
 .ipa-keyboard:has(.ipa-related) {min-height:218px}
 .ipa-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px;height:clamp(110px,35dvh,330px);min-height:54px;flex:0 1 auto;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:1px 0 4px;scroll-padding:4px;scrollbar-width:thin;touch-action:pan-y}
@@ -57,10 +57,6 @@ dialog.bottom-sheet:has(.ipa-pad) {
 .ipa-tip {font-size:11px;color:var(--ipa-muted);text-align:center;margin:0;line-height:1.5;flex:none}
 .ipa-pad button:enabled:active {background:var(--ipa-pressed);color:var(--ipa-text);transform:translateY(2px);box-shadow:none}
 .ipa-pad button:focus-visible {outline-offset:-2px;outline-color:var(--ipa-accent)}
-@media (prefers-color-scheme:dark){
- dialog.bottom-sheet:has(.ipa-pad) {color-scheme:dark;--ipa-surface:#211c30;--ipa-panel:#2d273e;--ipa-preview:#33294e;--ipa-edge:#48405a;--ipa-key:#3a334a;--ipa-key-shadow:#181426;--ipa-accent:#c2b4ff;--ipa-pressed:#59488a;--ipa-text:#f6f2ff;--ipa-muted:#c6bfd5;--ipa-error:#ffb4c3}
- .bottom-sheet:has(.ipa-pad) .handle {background:#786f8c}
-}
 @media(max-height:540px){
  .ipa-pad {gap:4px}
  .ipa-word {font-size:15px;line-height:19px}

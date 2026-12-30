@@ -1,3 +1,4 @@
+import {applyTheme,getSavedTheme,saveTheme,type Theme} from './theme.ts';
 import {BRAND_NAME,BRAND_WORDMARK,BRAND_TAGLINE} from './brand.ts';
 import {IpaKeyboard,fieldProps as ipaProps} from './IpaField.tsx';
 import {t,formatNumber,uiMessage,LocalizedError} from './i18n.ts';
@@ -139,7 +140,9 @@ function AppVersion(){
  return <footer className="brand-footer"><Brand/><p className="brand-tagline" lang="en" dir="ltr">{BRAND_TAGLINE}</p><p className="app-version">{t('settings.version')} <bdi dir="ltr">{version}</bdi></p></footer>;
 }
 
-function SettingsPage({data,onClose,onSave,busy,onSavingChange,onMethodInfo,onNotificationInfo}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId)=>Promise<void>;busy:boolean;onSavingChange:(saving:boolean)=>void;onMethodInfo:(method:SchedulerId)=>void;onNotificationInfo:(kind:NotificationKind)=>void}){
+function SettingsPage({data,onClose,onSave,busy,onSavingChange,onMethodInfo,onNotificationInfo}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId,theme:Theme)=>Promise<void>;busy:boolean;onSavingChange:(saving:boolean)=>void;onMethodInfo:(method:SchedulerId)=>void;onNotificationInfo:(kind:NotificationKind)=>void}){
+ const [theme,setTheme]=useState(getSavedTheme);
+ useEffect(()=>()=>applyTheme(getSavedTheme()),[]);
  const [method,setMethod]=useState(data.library.engine.schedulerId);
  const [prefs,setPrefs]=useState(data.library.settings),[limit,setLimit]=useState(data.library.engine.policy.newCardsPerDay),[error,setError]=useState(''),[saving,setSaving]=useState(false);
  const [permissionPending,setPermissionPending]=useState(false),[alertError,setAlertError]=useState('');
@@ -174,12 +177,23 @@ function SettingsPage({data,onClose,onSave,busy,onSavingChange,onMethodInfo,onNo
  const changed=native&&(prefs.reminderEnabled!==data.library.settings.reminderEnabled||(prefs.reminderEnabled&&prefs.reminderTime!==data.library.settings.reminderTime));
  try{if(prefs.reviewAlerts&&!data.library.settings.reviewAlerts)await prepareAlerts({request:false});
  if(changed){if(prefs.reminderEnabled)await scheduleReminder(prefs.reminderTime);else await cancelReminder()}
-  await onSave(prefs,limit,method);
+  await onSave(prefs,limit,method,theme);
  }catch(e){if(changed){try{if(data.library.settings.reminderEnabled)await scheduleReminder(data.library.settings.reminderTime);else await cancelReminder()}catch{setError(t('settings.checkAlerts',{error:message(e)}));setSaving(false);return}}setError(message(e))}finally{setSaving(false);onSavingChange(false)}}
  return <section ref={page} className="app settings-page" aria-labelledby="settings-heading" onKeyDown={e=>{if(e.key==='Escape'&&!locked)onClose()}}>
  <header className="settings-head"><button type="button" className="icon" aria-label={t('common.back')} disabled={locked} onClick={onClose}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><h1 ref={heading} id="settings-heading" tabIndex={-1}>{t('common.settings')}</h1></header>
  <main className="settings-body">
  <form id="settings-form" onSubmit={handle}>
+ <fieldset className="theme-settings" disabled={locked}>
+ <legend>{t('settings.theme')}</legend>
+ <div className="theme-options">
+ {(['light','dark'] as const).map(value=><label key={value} className="theme-option">
+  <input type="radio" name="theme" value={value} checked={theme===value}
+   onChange={()=>{setTheme(value);applyTheme(value)}}/>
+  <span className={'theme-symbol '+value} aria-hidden="true">{value==='light'?'☀':'☾'}</span>
+  <span>{t(value==='light'?'settings.themeLight':'settings.themeDark')}</span>
+ </label>)}
+ </div>
+ </fieldset>
  <fieldset className="methods" disabled={locked}>
  <legend>{t('settings.method')}</legend>
  {methods.map(({id,title,hint})=><div key={id} className="method">
@@ -357,11 +371,14 @@ export default function App(){
    return saved.library.membership[w.id]===category?saved:moveWords(saved,[w.id],category);
   })){setEditor(undefined);notify(t('editor.saved'))}else throw new LocalizedError('editor.saveFailed')} } onDelete={async id=>{if(await commit(d=>deleteWord(d,id))){setEditor(undefined);notify(t('editor.deleted'))}}}/>}
  {editor!==undefined&&listeningInfo&&<ListeningInfo onClose={()=>setListeningInfo(false)}/>}
- {settings&&<SettingsPage onMethodInfo={setMethodInfo} onNotificationInfo={setNotificationInfo} onSavingChange={setSettingsSaving} key={record.revision} data={data} busy={busy} onClose={()=>setSettings(false)} onSave={async(prefs,limit,method)=>{
+ {settings&&<SettingsPage onMethodInfo={setMethodInfo} onNotificationInfo={setNotificationInfo} onSavingChange={setSettingsSaving} key={record.revision} data={data} busy={busy} onClose={()=>setSettings(false)} onSave={async(prefs,limit,method,theme)=>{
+  const appearanceOnly=method===data.library.engine.schedulerId&&limit===data.library.engine.policy.newCardsPerDay&&
+   JSON.stringify(prefs)===JSON.stringify(data.library.settings);
+  if(appearanceOnly){saveTheme(theme);setSettings(false);notify(t('settings.saved'));return}
   if(await commit(d=>{
    if(d!==data)throw new LocalizedError('settings.changed');
    return applyPreferences(d,prefs,limit,method);
-  })){setSettings(false);notify(t('settings.saved'))}else throw new LocalizedError('settings.saveFailed');
+  })){saveTheme(theme);setSettings(false);notify(t('settings.saved'))}else throw new LocalizedError('settings.saveFailed');
  }}/>}
  {settings&&methodInfo!==null&&<MethodInfo method={methodInfo} onClose={()=>setMethodInfo(null)}/>}
  {settings&&notificationInfo!==null&&<NotificationInfo kind={notificationInfo} onClose={()=>setNotificationInfo(null)}/>}

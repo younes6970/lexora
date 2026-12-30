@@ -5,7 +5,7 @@
 
 button, input, textarea, select { font: inherit }
 :is(button, input, textarea, select, summary):focus-visible {
-  outline: 2px solid var(--purple);
+  outline: 2px solid var(--color-primary);
   outline-offset: 3px;
 }
 
@@ -17,8 +17,8 @@ button:disabled { opacity: .7; cursor: not-allowed }
   min-width: var(--control-height);
   padding: 7px 12px;
   border-radius: var(--control-radius);
-  background: var(--lavender);
-  color: var(--purple);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
   font-size: 13px;
   font-weight: 700;
 }
@@ -32,10 +32,10 @@ button:disabled { opacity: .7; cursor: not-allowed }
   transition: transform .15s, background .15s;
 }
 .primary, .secondary { min-height: 48px; font-size: 15px }
-.primary { background: var(--purple); color: white }
-.review .primary { background: var(--lime); color: var(--ink) }
-.primary:disabled { background: #e8e2ef; color: #82768d }
-.quiet { background: transparent; color: var(--muted) }
+.primary { background: var(--color-primary); color: var(--color-on-primary) }
+.review .primary { background: var(--color-primary); color: var(--color-on-primary) }
+.primary:disabled { background: var(--color-disabled); color: var(--color-disabled-text) }
+.quiet { background: transparent; color: var(--color-muted) }
 :is(.primary, .secondary, .grade, .tool):enabled:active { transform: scale(.97) }
 
 /* Fields */
@@ -52,18 +52,18 @@ input:not([type=checkbox], [type=radio], [type=file], [type=hidden]), .category-
   max-width: 100%;
   min-height: var(--control-height);
   padding: 8px 12px;
-  border: 1px solid #dedbe7;
+  border: 1px solid var(--color-border);
   border-radius: var(--control-radius);
-  background: white;
-  color: var(--ink);
+  background: var(--color-surface);
+  color: var(--color-text);
   font-size: 16px;
   font-weight: 400;
   line-height: 1.5;
 }
 input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
   outline: none;
-  border-color: var(--purple);
-  box-shadow: 0 0 0 3px #513acf14;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
 /* Keep the select as the entire touch target, including the chevron. */
@@ -86,13 +86,13 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
   top: 50%;
   width: 9px;
   height: 9px;
-  border: solid var(--purple);
+  border: solid var(--color-primary);
   border-width: 0 2px 2px 0;
   transform: translateY(-70%) rotate(45deg);
   pointer-events: none;
 }
 .category-select:open + .category-chevron { transform: translateY(-30%) rotate(225deg) }
-.category-select:open { border-color: var(--purple); box-shadow: 0 0 0 3px #513acf14 }
+.category-select:open { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--color-focus-ring) }
 @supports (appearance: base-select) and selector(select::picker(select)) {
   .category-picker .category-select, .category-select::picker(select) { appearance: base-select }
   .category-select::picker-icon { display: none }
@@ -105,11 +105,11 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
     overscroll-behavior: contain;
     margin-block: 6px;
     padding: 5px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--color-border);
     border-radius: 14px;
-    background: var(--white);
-    color: var(--ink);
-    box-shadow: 0 8px 24px #221b3a1c;
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 8px 24px var(--color-shadow);
     font: inherit;
   }
   .category-select option {
@@ -123,10 +123,10 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
     overflow-wrap: anywhere;
     cursor: pointer;
   }
-  .category-select option:checked { color: var(--purple); background: var(--lavender); font-weight: 700 }
+  .category-select option:checked { color: var(--color-primary); background: var(--color-primary-soft); font-weight: 700 }
   .category-select option::checkmark { order: 1; margin-inline-start: auto }
-  .category-select option:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px }
-  .category-select option:active { background: #e0dafc }
+  .category-select option:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px }
+  .category-select option:active { background: var(--color-primary-pressed) }
 }
 
 /* Choices */
@@ -135,16 +135,16 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
     appearance: none;
     display: grid;
     place-items: center;
-    border: 1.5px solid #938da4;
+    border: 1.5px solid var(--color-border);
     border-radius: 5px;
-    background: white;
+    background: var(--color-surface);
   }
-  .check-label input:checked { background: var(--purple); border-color: var(--purple) }
+  .check-label input:checked { background: var(--color-primary); border-color: var(--color-primary) }
   .check-label input:checked::after {
     content: "";
     width: 4px;
     height: 8px;
-    border: solid white;
+    border: solid var(--color-on-primary);
     border-width: 0 2px 2px 0;
     transform: translateY(-1px) rotate(45deg);
   }
@@ -154,7 +154,7 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--purple);
+  accent-color: var(--color-primary);
   cursor: pointer;
 }
 :is(.sheet, .settings-page) .check-label, .methods .method-choice {
@@ -173,11 +173,11 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
   min-height: var(--control-height);
   margin: 6px 0;
   padding: 0 4px 0 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--color-border);
   border-radius: var(--control-radius);
 }
-.method small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 3px }
-.method:has(:checked) { background: #f6f4ff; border-color: #9686e6 }
+.method small { display: block; font-size: 12px; font-weight: 400; color: var(--color-muted); margin-top: 3px }
+.method:has(:checked) { background: var(--color-primary-subtle); border-color: var(--color-primary) }
 
 .methods .method-choice {
   flex: 1;
@@ -195,11 +195,11 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
   display: grid;
   place-items: center;
   background: transparent;
-  color: var(--purple);
+  color: var(--color-primary);
   border-radius: var(--control-radius);
 }
 .method-info svg { width: 22px; height: 22px }
-.method-info:enabled:active { background: var(--lavender) }
+.method-info:enabled:active { background: var(--color-primary-soft) }
 
 /* One daily new-card allowance, using native single-choice radio controls. */
 .daily-limit { border: 0; min-inline-size: 0; padding: 0; margin: 0 0 12px }
@@ -213,9 +213,9 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
   min-width: 0;
   margin: 0;
   padding: 7px 4px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--color-border);
   border-radius: var(--control-radius);
-  background: white;
+  background: var(--color-surface);
   font-size: 15px;
   cursor: pointer;
 }
@@ -228,8 +228,8 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
   opacity: 0;
   cursor: pointer;
 }
-.limit-option:has(input:checked) { color: white; background: var(--purple); border-color: var(--purple) }
-.limit-option:has(input:focus-visible) { outline: 2px solid var(--purple); outline-offset: 3px }
+.limit-option:has(input:checked) { color: var(--color-on-primary); background: var(--color-primary); border-color: var(--color-primary) }
+.limit-option:has(input:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 3px }
 .daily-limit:disabled .limit-option { opacity: .7; cursor: not-allowed }
 .limit-option.limit-review-only { font-size: 13px }
 .limit-option.limit-legacy { grid-column: 1 / -1; font-size: 13px }
@@ -238,20 +238,33 @@ input:not([type=checkbox], [type=radio]):focus, .category-select:focus {
 
 .notification-settings { border: 0; min-inline-size: 0; padding: 0; margin: 0 0 12px }
 .notification-settings legend { font-size: 13px; font-weight: 700; margin-bottom: 8px; padding: 0 }
-.notification-option { display: flex; align-items: stretch; gap: 2px; min-height: var(--control-height); border: 1px solid var(--line); border-radius: var(--control-radius); margin: 6px 0 }
-.notification-option:has(:checked) { background: #f6f4ff; border-color: #9686e6 }
+.notification-option { display: flex; align-items: stretch; gap: 2px; min-height: var(--control-height); border: 1px solid var(--color-border); border-radius: var(--control-radius); margin: 6px 0 }
+.notification-option:has(:checked) { background: var(--color-primary-subtle); border-color: var(--color-primary) }
 .settings-page .notification-option .check-label { flex: 1; min-width: 0; margin: 0; padding: 10px 12px; overflow-wrap: anywhere }
 .notification-settings .thin { margin: 8px 0 }
 
 @media (forced-colors: none) {
-  .notification-option .check-label input[role=switch] { width: 40px; height: 24px; border-radius: 20px; background: #e6e1ea; display: flex; padding: 2px; justify-content: flex-start }
-  .notification-option .check-label input[role=switch]::after { content: ""; width: 16px; height: 16px; border: 0; border-radius: 50%; background: white; box-shadow: 0 1px 3px #221b3a30; transform: none }
-  .notification-option .check-label input[role=switch]:checked { background: var(--purple); border-color: var(--purple); justify-content: flex-end }
+  .notification-option .check-label input[role=switch] { width: 40px; height: 24px; border-radius: 20px; background: var(--color-switch-track); display: flex; padding: 2px; justify-content: flex-start }
+  .notification-option .check-label input[role=switch]::after { content: ""; width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--color-switch-thumb); box-shadow: 0 1px 3px var(--color-shadow); transform: none }
+  .notification-option .check-label input[role=switch]:checked { background: var(--color-primary); border-color: var(--color-primary); justify-content: flex-end }
+  .notification-option .check-label input[role=switch]:checked::after { background: var(--color-on-primary) }
 }
 
-.listening-option { margin: 14px 0; padding: 2px 12px 12px; border: 1px solid var(--line); border-radius: var(--control-radius) }
-.listening-option:has(:checked) { border-color: #9686e6; background: #f6f4ff }
+.listening-option { margin: 14px 0; padding: 2px 12px 12px; border: 1px solid var(--color-border); border-radius: var(--control-radius) }
+.listening-option:has(:checked) { border-color: var(--color-primary); background: var(--color-primary-subtle) }
 .listening-heading { display: flex; align-items: center; margin-inline-end: -8px }
 .sheet .listening-heading .check-label { flex: 1; margin: 0 }
 .listening-option p { margin: 0; font-size: 13px; line-height: 1.8 }
-.listening-option .thin { margin-top: 6px; font-size: 12px; color: #59526b }
+.listening-option .thin { margin-top: 6px; font-size: 12px; color: var(--color-muted) }
+
+/* Appearance is a standard single-choice field; the draft previews until Save. */
+.theme-settings { border:0; min-inline-size:0; padding:0; margin:0 0 18px }
+.theme-settings legend {font-size:13px;font-weight:800;margin-bottom:8px;padding:0}
+.theme-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.theme-settings .theme-option {position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:0;padding:6px;border:1px solid var(--color-border);border-radius:var(--control-radius);background:var(--color-surface);cursor:pointer}
+.theme-option input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.theme-option:has(input:checked) {background:var(--color-primary);color:var(--color-on-primary);border-color:var(--color-primary)}
+.theme-option:has(input:focus-visible) {outline:2px solid var(--color-primary);outline-offset:3px}
+.theme-symbol {font:20px/1 Arial,sans-serif}
+.theme-settings:disabled .theme-option {opacity:.7;cursor:not-allowed}
+input::placeholder, textarea::placeholder { color: var(--color-muted); opacity: 1 }
