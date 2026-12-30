@@ -1,4 +1,6 @@
 import {chromium} from 'playwright';
+import {snapshot} from './local-fixture.mjs';
+import {BRAND_NAME,BRAND_WORDMARK,BRAND_TAGLINE} from '../src/brand.ts';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -30,6 +32,14 @@ try{
  await p.reload();await p.waitForFunction(()=>navigator.serviceWorker.controller);
  console.log('standalone media:',await p.evaluate(()=>matchMedia('(display-mode: standalone)').matches),'installability:',await cdp.send('Page.getInstallabilityErrors'));
  assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors,[]);
+ // Establish real review history before updating, rather than only testing an empty database.
+ await p.getByRole('button',{name:'شروع مرور',exact:true}).click();
+ await p.getByRole('button',{name:'نمایش پاسخ',exact:true}).click();
+ await p.locator('[data-grade=good]').click();
+ await p.locator('.review-heading small').getByText(/۲/).waitFor();
+ await p.locator('.review-head button').first().click();
+ await p.locator('.hero button:enabled').waitFor();
+ const storedBefore=(await snapshot(p)).data;
  const before=await p.evaluate(()=>caches.keys());
  root='dist';
  const activated=ctx.waitForEvent('serviceworker',{timeout:10000});
@@ -54,7 +64,13 @@ try{
  assert.deepEqual(failures,[]);
  await p.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated');await ctx.setOffline(true);
  await p.goto(url+'?reopen=offline',{timeout:10000,waitUntil:'domcontentloaded'});
- await p.getByText('شروع مرور',{exact:true}).click();await p.locator('.flash').waitFor();
+ assert.equal(await p.locator('header .brand').innerText(),BRAND_WORDMARK+'.');
+ assert.ok((await p.title()).startsWith(BRAND_NAME));
+ assert.deepEqual((await snapshot(p)).data,storedBefore);
+ await p.getByRole('button',{name:'تنظیمات',exact:true}).click();
+ assert.equal(await p.locator('.brand-tagline').innerText(),BRAND_TAGLINE);
+ await p.locator('.settings-page header button').first().click();
+ await p.locator('.hero button:enabled').click();await p.locator('.flash').waitFor();
  const script=await p.locator('script[src]').first().getAttribute('src');
  assert.ok((await readFile('dist/index.html','utf8')).includes(script));
  console.log('cache replacement and offline study',before,after);

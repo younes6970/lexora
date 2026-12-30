@@ -1,3 +1,4 @@
+import {BRAND_NAME,BRAND_WORDMARK,BRAND_TAGLINE} from './brand.ts';
 import {IpaKeyboard,fieldProps as ipaProps} from './IpaField.tsx';
 import {t,formatNumber,uiMessage,LocalizedError} from './i18n.ts';
 import {CategoryManager,CategorySelect,Vocabulary} from './Vocabulary.tsx';
@@ -122,6 +123,9 @@ function BackupPane(){
  </details>;
 }
 const dailyLimitChoices:readonly number[]=[0,5,10,30,75,100];
+function Brand(){
+ return <div className="brand" aria-label={BRAND_NAME}>{BRAND_WORDMARK}<span aria-hidden="true">.</span></div>;
+}
 function AppVersion(){
  const [version,setVersion]=useState(packageVersion);
  useEffect(()=>{
@@ -132,7 +136,7 @@ function AppVersion(){
   }).catch(()=>{/* Keep the bundled version if the bridge is unavailable. */});
   return()=>{active=false};
  },[]);
- return <p className="app-version">{t('settings.version')} <bdi dir="ltr">{version}</bdi></p>;
+ return <footer className="brand-footer"><Brand/><p className="brand-tagline" lang="en" dir="ltr">{BRAND_TAGLINE}</p><p className="app-version">{t('settings.version')} <bdi dir="ltr">{version}</bdi></p></footer>;
 }
 
 function SettingsPage({data,onClose,onSave,busy,onSavingChange,onMethodInfo,onNotificationInfo}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId)=>Promise<void>;busy:boolean;onSavingChange:(saving:boolean)=>void;onMethodInfo:(method:SchedulerId)=>void;onNotificationInfo:(kind:NotificationKind)=>void}){
@@ -285,8 +289,8 @@ export default function App(){
   if(times===undefined||alerts===undefined)return;
   return watchAlerts(alerts,times?times.split(',').map(Number):[],notify,()=>setClock(nowISO()));
  },[alerts,times,notify]);
- if(fatal)return <div className="app"><header><div className="brand">lexora.</div></header><main><h1>{t('storage.unavailable')}</h1><p role="alert" className="error">{fatal}</p><p>{t('storage.protected')}</p><button className="primary" onClick={()=>location.reload()}>{t('common.retry')}</button></main></div>;
- if(!record||!engine)return <div className="app"><header><div className="brand">lexora<span>.</span></div></header><main><p role="status">{t('storage.loading')}</p></main></div>;
+ if(fatal)return <div className="app"><header><Brand/></header><main><h1>{t('storage.unavailable')}</h1><p role="alert" className="error">{fatal}</p><p>{t('storage.protected')}</p><button className="primary" onClick={()=>location.reload()}>{t('common.retry')}</button></main></div>;
+ if(!record||!engine)return <div className="app"><header><Brand/></header><main><p role="status">{t('storage.loading')}</p></main></div>;
  const data=record.data,session=data.session,q=stats?.q,snap=stats?.s,card=snap&&currentCard(snap,data),word=data.library.words.find(w=>w.id===card?.seed.wordId),prompt:Prompt|undefined=card&&word?getPrompt(word,card.seed):undefined;
  const grades=(['good','again','easy','hard'] as GradeName[]).filter(name=>engine.liveGrades.includes(name));
  const available=q?.items.length??0,reviewed=stats?.reviewed??0;
@@ -302,7 +306,7 @@ export default function App(){
  if(card&&snap&&session?.revealed){try{preview=engine.preview(snap,card.seed.id,clock)}catch{}}
  const selectedWord=data.library.words.find(w=>w.id===editor);
  return <><div className="app" hidden={settings||managing}>
- <header><button ref={settingsTrigger} className="icon" aria-label={t('common.settings')} onClick={()=>setSettings(true)}><Icon name="settings"/></button><div className="brand">lexora<span>.</span></div></header>
+ <header><button ref={settingsTrigger} className="icon" aria-label={t('common.settings')} onClick={()=>setSettings(true)}><Icon name="settings"/></button><Brand/></header>
  <main>{tab==='today'?<>
  <h1 className="title">{t('today.title')}</h1>
  <section className="hero">

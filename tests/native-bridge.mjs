@@ -76,7 +76,7 @@ try{
   const requests=await page.evaluate(()=>window.calls.filter(c=>c.name==='requestPermissions').length);
   await click('ذخیره تنظیمات');await page.locator('.settings-page').waitFor({state:'hidden'});
   assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='requestPermissions').length),requests);
-  assert.ok(await page.evaluate(()=>window.calls.some(c=>c.name==='schedule'&&c.options.notifications?.some(n=>n.id===77101&&n.schedule.on.hour===21&&n.schedule.on.minute===15))));
+  assert.ok(await page.evaluate(()=>window.calls.some(c=>c.name==='schedule'&&c.options.notifications?.some(n=>n.id===77101&&n.title==='Lexeno'&&n.schedule.on.hour===21&&n.schedule.on.minute===15))));
   await click('تنظیمات');assert.ok(await reminder.isChecked());assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
   const cancels=await page.evaluate(()=>window.calls.filter(c=>c.name==='cancel'&&c.options.notifications?.some(n=>n.id===77101)).length);
   await reminder.uncheck();await click('ذخیره تنظیمات');await page.locator('.settings-page').waitFor({state:'hidden'});

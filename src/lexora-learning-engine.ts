@@ -1,5 +1,5 @@
 /**
- * Lexora learning engine — pure scheduling and retrieval policy, no UI/database/network.
+ * Lexeno learning engine — pure scheduling and retrieval policy, no UI/database/network.
  * FSRS-7 is supplied by ts-fsrs 6.0.1. Do not copy or replace its memory equations.
  * All dates in the application contract are canonical UTC ISO strings.
  */

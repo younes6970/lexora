@@ -1,5 +1,6 @@
 import {newLocal,type LocalData} from './domain.ts';
 export type RecordData={revision:number;data:LocalData};
+// Legacy on-disk database name: keep it across the Lexeno rebrand.
 const DB='lexora.local.v1', STORE='state', ACTIVE='active',BACKUP='backup';
 let connection:Promise<IDBDatabase>|undefined;
 function open():Promise<IDBDatabase>{return connection??=(new Promise((resolve,reject)=>{

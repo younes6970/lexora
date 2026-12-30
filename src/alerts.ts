@@ -1,3 +1,4 @@
+import {BRAND_NAME} from './brand.ts';
 import {t,LocalizedError} from './i18n.ts';
 import {Capacitor} from '@capacitor/core';
 import {LocalNotifications as local} from '@capacitor/local-notifications';
@@ -30,8 +31,8 @@ async function registration(){
 async function display(message:string){
  const options={body:message,icon:'/icon-192.png',tag:'review',silent:false,renotify:true};
  const reg=await registration();
- if(reg?.active)await reg.showNotification('Lexora',options);
- else new Notification('Lexora',options);
+ if(reg?.active)await reg.showNotification(BRAND_NAME,options);
+ else new Notification(BRAND_NAME,options);
 }
 async function syncPush(times:readonly number[],enabled:boolean,stopped:()=>boolean){
  const reg=await registration();
@@ -80,7 +81,7 @@ export function watchAlerts(enabled:boolean,times:readonly number[],notify:(s:st
     pending:async()=>(await local.getPending()).notifications,
     cancel:notifications=>local.cancel({notifications}),
     schedule:async entries=>{
-     await local.schedule({notifications:entries.map(({id,at})=>({id,title:'Lexora',body,sound,channelId,
+     await local.schedule({notifications:entries.map(({id,at})=>({id,title:BRAND_NAME,body,sound,channelId,
       schedule:{at,allowWhileIdle:true},isExactNotification:false,autoCancel:true}))});
     },
    },future,obsolete);

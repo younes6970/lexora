@@ -1,4 +1,6 @@
-# Lexora — offline vocabulary app with optional Web Push
+# Lexeno — offline vocabulary app with optional Web Push
+
+**Learn it. Remember it.**
 
 React + TypeScript + Vite, FSRS-7 (`ts-fsrs@6.0.1`), SM-2 and Leitner, transactional IndexedDB, versioned backup compatibility, PWA and Capacitor Android/iOS. The Persian RTL V3 design has two tabs, quick add/edit sheet, and one focused review screen. The optional push service stores subscription details and up to 48 upcoming review times per device. All study data and scheduling run on the device. Initial data is empty; optionally add three sample words to try it.
 
@@ -20,6 +22,8 @@ Open the development/preview URL. Deployment needs only static files (the conten
 The web build generates a versioned service worker that caches the built app shell, local fonts, icons, and static assets. Offline reopen is available after a successful online visit and activation. Native Capacitor bundles the app locally and does not register a service worker. Clearing browser/app data may erase your learning history.
 
 ## Backup and migration
+
+The product was renamed from Lexora to Lexeno. To keep installed users’ data and updates intact, the existing application/bundle ID, WebView origin, IndexedDB database, backup format, native bridge name and service-worker cache namespace are compatibility identifiers, not public branding. Do not rename them without a tested migration. The existing Aa icon and splash mark are name-independent; the new wordmark and slogan use the established visual system.
 
 The existing IndexedDB database, revision checks and previous-backup slot are unchanged. Local library schema 3 and portable backup version 3 use the same library payload. The ordered `library.categories` array defines priority. Each category has a stable ID and a name. `library.membership` maps every word ID to exactly one category ID, separate from card seeds and the review journal. The reserved `uncategorized` category («بدون دسته‌بندی») cannot be removed. Confirmed category deletion moves its words there.
 

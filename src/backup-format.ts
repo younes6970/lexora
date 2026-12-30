@@ -1,5 +1,6 @@
 import {LocalizedError} from './i18n.ts';
 import {withDeviceSettings,validateLocal, type LocalData} from './domain.ts';
+// Stable wire-format marker for legacy backups and readers.
 export const BACKUP_FORMAT='lexora-backup' as const;
 export const MAX_BACKUP_BYTES=50*1024*1024;
 /** Portable plain JSON, explicitly exported by the user. No credentials. */

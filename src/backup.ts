@@ -6,7 +6,7 @@ import {serializeBackup,parseBackup,MAX_BACKUP_BYTES} from './backup-format.ts';
 import type {LocalData} from './domain.ts';
 
 export async function exportBackup(data:LocalData):Promise<void>{
- const payload=serializeBackup(data);const filename='lexora-backup.json';
+ const payload=serializeBackup(data);const filename='lexeno-backup.json';
  if(Capacitor.isNativePlatform()){
   const available=await Share.canShare();if(!available.value)throw new LocalizedError('backup.shareUnavailable');
   // The cache file is replaced on each explicit export. The OS sheet lets the user decide where it goes.

@@ -46,7 +46,7 @@ dialog.bottom-sheet:has(.ipa-pad) {
 .ipa-grid small {font:11px/15px Arial,sans-serif;color:var(--ipa-muted);max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .ipa-tools {display:flex;align-items:center;gap:5px;flex:none;padding-bottom:2px}
 .ipa-tools button {flex:1;color:var(--ipa-accent);background:var(--ipa-preview)}
-.ipa-tools button:last-child {display:flex;justify-content:center;gap:6px;font:600 12px Lexora,Tahoma,sans-serif;flex:2}
+.ipa-tools button:last-child {display:flex;justify-content:center;gap:6px;font:600 12px Lexeno,Tahoma,sans-serif;flex:2}
 .ipa-tools button:last-child svg {width:18px;height:18px}
 .ipa-related {flex:none;min-width:0;background:var(--ipa-preview);border-radius:12px;padding:4px 6px 6px;border:1px solid var(--ipa-edge)}
 .ipa-related-head {display:flex;align-items:center;justify-content:space-between;color:var(--ipa-muted);font-size:12px;gap:4px}

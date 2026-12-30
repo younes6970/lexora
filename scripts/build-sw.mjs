@@ -5,6 +5,7 @@ async function walk(dir){const entries=await readdir(dir,{withFileTypes:true});r
 const files=(await walk('dist')).filter(p=>!p.endsWith('/sw.js')).sort();
 const hash=createHash('sha256');for(const file of files)hash.update(await readFile(file));
 const urls=files.map(f=>'/'+path.relative('dist',f).replaceAll(path.sep,'/'));
+// Keep the old cache namespace so installed PWAs can update and clean up correctly.
 await writeFile('dist/sw.js',`const CACHE='lexora-${hash.digest('hex').slice(0,16)}',URLS=${JSON.stringify(urls)};
 self.addEventListener('install',event=>event.waitUntil(Promise.all([
  self.skipWaiting(),
