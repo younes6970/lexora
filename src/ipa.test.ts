@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {editIpa,ipaGroups,ipaCaret} from './ipa.ts';
+import {editIpa,ipaGroups,ipaCaret,relatedIpa} from './ipa.ts';
 
 test('IPA inserts at caret and replaces selected text including diphthongs',()=>{
  assert.deepEqual(editIpa('/wnd/',2,2,'ɪ'),{value:'/wɪnd/',caret:3});
@@ -31,4 +31,18 @@ test('caret steps over combined diacritics and stops at input boundaries',()=>{
  assert.equal(ipaCaret(word,3,1),3);
  assert.equal(ipaCaret(word,0,-1),0);
  assert.equal(ipaCaret('',0,1),0);
+});
+
+
+test('related IPA shortcuts retain the original inventory and never include the pressed key',()=>{
+ const inventory=new Set([...Object.values(ipaGroups).flatMap(keys=>keys.split(' ')),'ˈ','ˌ','ː']);
+ for(const key of inventory){
+  const related=relatedIpa(key);
+  assert.equal(related.includes(key),false);
+  assert.equal(new Set(related).size,related.length);
+  assert.ok(related.every(symbol=>inventory.has(symbol)));
+ }
+ assert.ok(relatedIpa('ɪ').includes('iː'));
+ assert.ok(relatedIpa('ʃ').includes('tʃ'));
+ assert.deepEqual(relatedIpa('/'),[]);
 });

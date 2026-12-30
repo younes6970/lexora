@@ -125,6 +125,34 @@ try{
   await pad.getByRole('button',{name:'ɪ',exact:true}).tap();
   const draft=pad.getByLabel('ویرایش آوانگاری');
   assert.equal(await draft.inputValue(),'/wɪnd/');
+  // Long press offers alternatives without inserting the original symbol.
+  const touch=await rest.newCDPSession(p);
+  const longPress=async(locator,ms)=>{
+   await locator.scrollIntoViewIfNeeded();const box=await locator.boundingBox();
+   const point={x:box.x+box.width/2,y:box.y+box.height/2};
+   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+   await p.waitForTimeout(ms);
+   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  };
+  await longPress(pad.locator('.ipa-grid').getByRole('button',{name:'ɪ',exact:true}),600);
+  const alternatives=pad.getByRole('group',{name:'صداهای مرتبط'});
+  await alternatives.waitFor();assert.equal(await draft.inputValue(),'/wɪnd/');
+  await alternatives.getByRole('button',{name:'iː',exact:true}).tap();
+  assert.equal(await draft.inputValue(),'/wɪiːnd/');
+  await click('لغو آخرین ویرایش');
+  assert.equal(await draft.inputValue(),'/wɪnd/');
+  // Continuous deletion stops when released, and every edit remains undoable.
+  await draft.evaluate(el=>el.setSelectionRange(el.value.length,el.value.length));
+  await longPress(pad.getByRole('button',{name:'پاک کردن نویسه'}),650);
+  const erased=await draft.inputValue();assert.ok(erased.length<=4);
+  await p.waitForTimeout(250);assert.equal(await draft.inputValue(),erased);
+  for(let i=erased.length;i<6;i++)await click('لغو آخرین ویرایش');
+  assert.equal(await draft.inputValue(),'/wɪnd/');
+  await draft.evaluate(el=>el.setSelectionRange(3,3));
+  await p.emulateMedia({colorScheme:'dark'});
+  assert.equal(await pad.evaluate(el=>getComputedStyle(el).colorScheme),'dark');
+  assert.ok(await pad.locator('.ipa-grid').evaluate(el=>el.scrollHeight>el.clientHeight));
+  await p.emulateMedia({colorScheme:'light'});
   await click('لغو آخرین ویرایش');
   assert.equal(await draft.inputValue(),'/wnd/');
   await pad.getByRole('button',{name:'ɪ',exact:true}).tap();

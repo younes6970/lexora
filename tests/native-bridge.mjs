@@ -11,7 +11,7 @@ try{
   await page.addInitScript(os=>{
    if(os==='android')window.androidBridge={};
    else window.webkit={messageHandlers:{bridge:{}}};
-   const methods={App:['getInfo','addListener','removeListener','minimizeApp'],DeviceSpeech:['speak'],
+   const methods={...(os==='android'?{LexoraHaptics:['tap']}:{Haptics:['impact']}),App:['getInfo','addListener','removeListener','minimizeApp'],DeviceSpeech:['speak'],
     LocalNotifications:['checkPermissions','requestPermissions','createChannel','schedule','getPending','cancel']};
    window.calls=[];
    window.Capacitor={
@@ -92,6 +92,7 @@ try{
   await click('صفحه‌کلید IPA');
   await click('واکه‌ها');
   await click('ɪ');
+  await page.waitForFunction(os=>window.calls.some(c=>os==='android'?c.plugin==='LexoraHaptics'&&c.name==='tap':c.plugin==='Haptics'&&c.name==='impact'&&c.options.style==='LIGHT'),platform);
   await page.evaluate(()=>window.back());
   await page.locator('.ipa-pad').waitFor({state:'hidden'});
   assert.equal(await page.locator('#ipa').inputValue(),'ə');

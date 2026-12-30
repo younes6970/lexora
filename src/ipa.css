@@ -1,43 +1,78 @@
 .ipa-entry { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
 .ipa-entry #ipa { flex:1 1 124px }
 .ipa-entry .tool { font-size:12px; padding-inline:10px }
-.ipa-entry #ipa,.ipa-pad input[dir],.ipa-grid button,.ipa-tools button,.ipa-review {
+.ipa-entry #ipa,.ipa-pad input[dir],.ipa-grid button,.ipa-tools button,.ipa-related-keys button,.ipa-review {
  font-family:"Charis SIL","Doulos SIL","DejaVu Sans","Lucida Grande",Arial,sans-serif;
  font-weight:400; letter-spacing:normal;
 }
 .ipa-entry #ipa,.ipa-review {font-size:18px}
 .ipa-review {color:var(--muted);overflow-wrap:anywhere;max-width:100%}
-.bottom-sheet:has(.ipa-pad) .sheet-body {padding:10px 12px 8px;display:flex;flex-direction:column}
-.bottom-sheet:has(.ipa-pad) .sheet-head {padding-block:10px}
-.bottom-sheet:has(.ipa-pad) .sheet-head h2 {font-size:19px}
-.bottom-sheet:has(.ipa-pad) .sheet-footer {padding-inline:12px;gap:8px}
-.ipa-undo {flex:none;width:48px;height:48px;border-radius:12px;background:var(--lavender);color:var(--purple);font:26px Arial}
-.ipa-undo:disabled {background:#f4f3f6;color:var(--muted)}
-.ipa-pad {display:flex;flex-direction:column;gap:8px;min-height:0}
-.ipa-word {text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 16px/22px Arial,sans-serif;flex:none}
-.ipa-display,.ipa-tabs,.ipa-tools {display:flex;align-items:center;gap:4px;flex:none}
-.ipa-display {background:#faf9ff;border:1px solid #dcd5f5;border-radius:14px;gap:0}
-.ipa-display:focus-within {border-color:var(--purple);box-shadow:0 0 0 2px #513acf12}
-.ipa-pad .ipa-display input[dir][inputmode] {font-size:24px;caret-color:var(--purple);height:54px;padding:4px 0;text-align:center;border:0;background:transparent;box-shadow:none}
-.ipa-pad button {border-radius:10px;min-height:44px;min-width:44px;padding:0 2px;background:#f2f0f7;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.ipa-display button {font:28px Arial;color:var(--purple);background:transparent}
-.ipa-tabs {overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:6px;gap:6px}
+dialog.bottom-sheet:has(.ipa-pad) {
+ --ipa-surface:var(--white);--ipa-panel:#efedf5;--ipa-preview:#f7f5ff;--ipa-edge:#e0dbea;
+ --ipa-key:var(--white);--ipa-key-shadow:#d2cddd;--ipa-accent:var(--purple);--ipa-pressed:#dfd7ff;
+ --ipa-text:var(--ink);--ipa-muted:var(--muted);--ipa-error:#963b4f;
+ background:var(--ipa-surface);color:var(--ipa-text);
+}
+.bottom-sheet:has(.ipa-pad) .sheet-body {padding:10px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));display:flex;flex-direction:column}
+.bottom-sheet:has(.ipa-pad) .sheet-head {padding-block:10px;border-bottom:0}
+.bottom-sheet:has(.ipa-pad) .sheet-head h2 {font-size:19px;text-align:center}
+.bottom-sheet:has(.ipa-pad) .handle {margin-bottom:8px}
+.bottom-sheet:has(.ipa-pad) .sheet-footer {padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));background:var(--ipa-surface);border-color:var(--ipa-edge)}
+.ipa-confirm svg,.ipa-pad svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ipa-pad {display:flex;flex-direction:column;gap:8px;min-height:0;flex:1;min-width:0}
+.ipa-preview {display:flex;flex-direction:column;gap:6px;flex:none}
+.ipa-word {text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 19px/26px Arial,sans-serif}
+.ipa-display {background:var(--ipa-preview);border:1px solid var(--ipa-edge);border-radius:16px;min-width:0}
+.ipa-display:focus-within {border-color:var(--ipa-accent);box-shadow:0 0 0 2px #513acf12}
+.ipa-pad .ipa-display input[dir][inputmode] {font-size:28px;caret-color:var(--ipa-accent);height:58px;padding:4px 10px;text-align:center;border:0;background:transparent;box-shadow:none;color:var(--ipa-text)}
+.ipa-display input::placeholder {color:var(--ipa-muted);opacity:.75}
+.ipa-limit {color:var(--ipa-error);font-size:12px;text-align:center}
+.ipa-pad button {position:relative;display:grid;place-items:center;border-radius:10px;min-height:44px;min-width:44px;padding:0 2px;background:var(--ipa-panel);color:var(--ipa-text);touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:background .12s, transform .12s, box-shadow .12s}
+.ipa-edit-tools {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ipa-edit-tools button {color:var(--ipa-accent);background:var(--ipa-preview);min-width:48px}
+.ipa-edit-tools .ipa-undo:disabled {background:var(--ipa-panel);color:var(--ipa-muted)}
+.ipa-caret-tools {display:flex;gap:4px}
+.ipa-edit-tools .ipa-erase {touch-action:none}
+.ipa-tabs {display:flex;align-items:center;flex:none;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:6px;gap:4px;padding-block:2px}
 .ipa-tabs::-webkit-scrollbar {display:none}
-.ipa-tabs button {font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap;flex:none;padding-inline:14px;border-radius:22px}
+.ipa-tabs button {font-size:13px;font-weight:700;color:var(--ipa-muted);background:transparent;white-space:nowrap;flex:none;padding-inline:12px;border-radius:22px}
 .ipa-tabs button[aria-pressed=true] {background:var(--purple);color:white}
-.ipa-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(49px,1fr));gap:6px;height:clamp(110px,40dvh,360px);min-height:66px;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:4px 2px 6px;scroll-padding:5px}
-.ipa-grid button,.ipa-tools button {font-size:22px;line-height:1.35}
-.ipa-grid button {display:flex;flex-direction:column;justify-content:center;align-items:center;background:white;border:1px solid var(--line);box-shadow:0 2px 0 #e8e5ee;min-height:54px}
-.ipa-grid small {font:12px/16px Arial,sans-serif;color:var(--muted)}
-.ipa-tools button {flex:1;background:var(--lavender);color:var(--purple)}
-.ipa-tools button:nth-child(5) {font:600 12px Lexora,Tahoma,sans-serif;flex:1.6}
-.ipa-tools button:last-child {font-size:20px;flex:1.2}
-.ipa-pad button:active,.ipa-undo:enabled:active {background:#dcd4ff;color:var(--ink);transform:translateY(1px)}
-.ipa-pad button:focus-visible {outline-offset:-2px}
-@media(max-height:480px){
+.ipa-keyboard {display:flex;flex-direction:column;flex:1;min-height:120px;gap:6px;background:var(--ipa-panel);border:1px solid var(--ipa-edge);border-radius:18px;padding:6px;overflow:hidden}
+.ipa-keyboard:has(.ipa-related) {min-height:218px}
+.ipa-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px;height:clamp(110px,35dvh,330px);min-height:54px;flex:0 1 auto;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:1px 0 4px;scroll-padding:4px;scrollbar-width:thin;touch-action:pan-y}
+.ipa-grid button,.ipa-tools button,.ipa-related-keys button {font-size:23px;line-height:1.25;background:var(--ipa-key);border:1px solid var(--ipa-edge);box-shadow:0 2px 0 var(--ipa-key-shadow)}
+.ipa-grid button {display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:56px;touch-action:pan-y}
+.ipa-grid button[data-related]::after,.ipa-tools button[data-related]::after {content:"";position:absolute;top:5px;right:5px;width:4px;height:4px;border-radius:50%;background:var(--ipa-accent);opacity:.65}
+.ipa-grid small {font:11px/15px Arial,sans-serif;color:var(--ipa-muted);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ipa-tools {display:flex;align-items:center;gap:5px;flex:none;padding-bottom:2px}
+.ipa-tools button {flex:1;color:var(--ipa-accent);background:var(--ipa-preview)}
+.ipa-tools button:last-child {display:flex;justify-content:center;gap:6px;font:600 12px Lexora,Tahoma,sans-serif;flex:2}
+.ipa-tools button:last-child svg {width:18px;height:18px}
+.ipa-related {flex:none;min-width:0;background:var(--ipa-preview);border-radius:12px;padding:4px 6px 6px;border:1px solid var(--ipa-edge)}
+.ipa-related-head {display:flex;align-items:center;justify-content:space-between;color:var(--ipa-muted);font-size:12px;gap:4px}
+.ipa-related-head b {color:var(--ipa-accent);font:600 17px Arial,sans-serif}
+.ipa-related-head button {font-size:22px;background:transparent;color:var(--ipa-muted)}
+.ipa-related-keys {display:flex;gap:5px;overflow-x:auto;padding-bottom:3px;scrollbar-width:thin}
+.ipa-related-keys button {flex:1 0 44px}
+.ipa-tip {font-size:11px;color:var(--ipa-muted);text-align:center;margin:0;line-height:1.5;flex:none}
+.ipa-pad button:enabled:active {background:var(--ipa-pressed);color:var(--ipa-text);transform:translateY(2px);box-shadow:none}
+.ipa-pad button:focus-visible {outline-offset:-2px;outline-color:var(--ipa-accent)}
+@media (prefers-color-scheme:dark){
+ dialog.bottom-sheet:has(.ipa-pad) {color-scheme:dark;--ipa-surface:#211c30;--ipa-panel:#2d273e;--ipa-preview:#33294e;--ipa-edge:#48405a;--ipa-key:#3a334a;--ipa-key-shadow:#181426;--ipa-accent:#c2b4ff;--ipa-pressed:#59488a;--ipa-text:#f6f2ff;--ipa-muted:#c6bfd5;--ipa-error:#ffb4c3}
+ .bottom-sheet:has(.ipa-pad) .handle {background:#786f8c}
+}
+@media(max-height:540px){
  .ipa-pad {gap:4px}
- .ipa-word {display:none}
+ .ipa-word {font-size:15px;line-height:19px}
+ .ipa-preview {gap:3px}
  .bottom-sheet:has(.ipa-pad) .sheet-head {padding-block:5px}
  .bottom-sheet:has(.ipa-pad) .handle {margin-bottom:4px}
- .ipa-pad .ipa-display input[dir][inputmode] {height:44px}
+ .ipa-pad .ipa-display input[dir][inputmode] {height:44px;font-size:23px}
+ .ipa-pad .ipa-tip {display:none}
 }
+@media(max-height:390px){
+ /* Keep the actions accessible in landscape and when the system keyboard shrinks the viewport. */
+ .ipa-pad {min-height:min-content}
+ .ipa-grid {height:110px}
+}
+@media(prefers-reduced-motion:reduce){.ipa-pad button,.ipa-confirm{transition:none}.ipa-pad button:enabled:active,.ipa-confirm:enabled:active{transform:none}}

@@ -26,3 +26,16 @@ export function editIpa(text:string,start:number,end:number,key:string){
  if(value.length>IPA_LIMIT)return null;
  return {value,caret:start+insert.length};
 }
+
+// Nearby sounds are shortcuts, not replacements for the complete IPA inventory.
+const relatedSets=[
+ ['i','iː','ɪ','y','ɨ'],['u','uː','ʊ','ʉ','ɯ'],['e','eɪ','ɛ','ə','ɜ','ɚ','ɝ'],
+ ['a','ɑ','æ','ɐ','ʌ','aɪ','aʊ'],['o','ɔ','ɒ','oʊ','əʊ','ɔɪ'],
+ ['ɪə','eə','ʊə'],['p','b','ɓ'],['t','d','ʈ','ɖ'],['k','ɡ','q','ɢ','ɠ'],
+ ['f','v','ɸ','β'],['s','z','ʃ','ʒ','ʂ','ʐ'],['θ','ð'],['tʃ','dʒ','ʃ','ʒ'],
+ ['m','ɱ','n','ŋ','ɲ','ɳ'],['r','ɹ','ɾ','ʀ','ʁ','ɻ'],['l','ɭ','ʎ','ʟ'],
+ ['h','ɦ','ħ','ʕ'],['j','ʝ','ɥ'],['w','ʍ','ʋ'],['ˈ','ˌ','ː','ˑ'],
+];
+export function relatedIpa(key:string):string[]{
+ return [...new Set(relatedSets.filter(set=>set.includes(key)).flat())].filter(k=>k!==key);
+}
