@@ -265,7 +265,10 @@ export default function App(){
    if(next===current.data)return true;
    const eng=await prepareEngine(next,oldEngine);
    const saved=await saveLocal(current.revision,next,backup);
-   recordRef.current=saved;engineRef.current=eng;setRecord(saved);setEngine(eng);setClock(nowISO());return true;
+   // IndexedDB has committed a structured clone. Retain the immutable in-memory
+   // journal references so session-only edits do not replay history again.
+   const committed={revision:saved.revision,data:next};
+   recordRef.current=committed;engineRef.current=eng;setRecord(committed);setEngine(eng);setClock(nowISO());return true;
   }catch(e){
    if(e instanceof LocalConflict){setFatal(t('storage.conflict'))}
    notify(t('storage.saveFailed',{error:message(e)}));return false;

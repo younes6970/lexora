@@ -158,7 +158,8 @@ try{
   await pad.getByRole('button',{name:'ɪ',exact:true}).tap();
   await click('حرکت نشانگر به راست');await click('حرکت نشانگر به راست');
   assert.equal(await draft.evaluate(el=>el.selectionStart),5);
-  assert.ok(await pad.locator('.ipa-tools button').evaluateAll(nodes=>nodes.every(el=>el.clientWidth>=44)));
+  // The touch target includes the button border, not just its client box.
+  assert.ok(await pad.locator('.ipa-tools button').evaluateAll(nodes=>nodes.every(el=>{const r=el.getBoundingClientRect();return r.width>=44&&r.height>=44})));
   await pad.getByRole('button',{name:'oʊ',exact:true}).tap();
   assert.ok(await pad.locator('.sheet-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await click('تأیید آوانگاری');

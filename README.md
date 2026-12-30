@@ -1,6 +1,6 @@
 # Lexora — offline vocabulary app with optional Web Push
 
-React + TypeScript + Vite, FSRS-7 (`ts-fsrs@6.0.1`), SM-2 and Leitner, transactional IndexedDB, local JSON file backup, PWA and Capacitor Android/iOS. The Persian RTL V3 design has two tabs, quick add/edit sheet, and one focused review screen. The optional push service stores subscription details and up to 48 upcoming review times per device.. All study data and scheduling run on the device. Initial data is empty; optionally add three sample words to try it.
+React + TypeScript + Vite, FSRS-7 (`ts-fsrs@6.0.1`), SM-2 and Leitner, transactional IndexedDB, versioned backup compatibility, PWA and Capacitor Android/iOS. The Persian RTL V3 design has two tabs, quick add/edit sheet, and one focused review screen. The optional push service stores subscription details and up to 48 upcoming review times per device. All study data and scheduling run on the device. Initial data is empty; optionally add three sample words to try it.
 
 ## Web development and build
 
@@ -27,9 +27,7 @@ The v1 reader requires the original pinned FSRS version. The v2 reader retains `
 
 Settings → «روش مرور» changes the global method after confirmation. The current session ends and the selected scheduler replays the original events at their recorded times. FSRS-7 and SM-2 always offer four live grades; Leitner always offers Again and Good. The active engine exposes its supported grades, with no user-facing grade-count setting. The legacy advancedGrades field is retained only for v3 backup compatibility.
 
-From Settings → «پشتیبان‌گیری و انتقال واژه‌ها», export the local JSON file. It contains the complete word list, card seeds, selected method and immutable journal, scheduling policy, study session and settings. It is plain JSON, not encrypted. Save it somewhere secure. The web version downloads it; Android/iOS use explicit Filesystem cache export and the native Share sheet when available. Lexora never transmits the file automatically; the user chooses the destination.
-
-Import a file using the native/browser file picker: the application validates the version, word/card relations, journal replay, and data shape, then asks before replacement. Bad or unsupported files cannot replace local data. The previous dataset is retained in IndexedDB and can be restored explicitly. Notification permission/time is destination-device-specific and stays unchanged on backup import. Source weights/model must remain compatible. Older local app records from the prior prototype migrate automatically without data destruction.
+Settings → «انتقال و پشتیبان‌گیری» is currently a read-only “coming soon” preview. File import, export, previous-backup restoration and category sharing are not exposed in this release. The existing JSON serializer, validator, migration and previous-record recovery format remain compatible; invalid or unsupported data cannot replace local data. Clearing or uninstalling the app may erase local study history until an explicit personal backup/recovery flow is available.
 
 ## Native setup
 
@@ -39,7 +37,7 @@ Both platform source projects have been scaffolded and synced with Capacitor 9.2
 - iOS template: iOS 16.0 minimum, Swift Package Manager. On macOS with a compatible Xcode, configure development team and signing. Filesystem plugin's required-reason FileTimestamp privacy manifest (`C617.1`) is included as a target resource; verify final generated manifest and App Store declarations before any release.
 - Build with `npm run build`, sync `npx cap sync android` / `npx cap sync ios`, open IDE via `npx cap open android` / `npx cap open ios`. The convenience scripts `npm run android` and `npm run ios` combine those steps. If regenerating platform directories, `npx cap add android` / `npx cap add ios --packagemanager SPM` create source scaffolds.
 - Daily reminders use explicit user opt-in and inexact native local notifications, with no background server. Closed PWA alerts require compose.push.yaml and HTTPS (see QUICKSTART.fa.md). Actual delivery depends on operating system permissions and battery policies.
-- Test on devices: word edit keyboard, review/undo/resume, exact due schedule, offline persistence, JSON import/export/share, notification permission and actual reminder delivery, local speech, insets and signing. No APK/AAB or IPA produced here.
+- Test on devices: word edit keyboard, review/undo/resume, exact due schedule, offline persistence, notification permission and actual reminder delivery, local speech, insets and signing. No APK/AAB or IPA produced here.
 
 ## Main files
 
@@ -48,7 +46,7 @@ Both platform source projects have been scaffolded and synced with Capacitor 9.2
 - `src/storage.ts`: transactional IndexedDB with local revision conflict protection and previous backup retention.
 - `src/backup-format.ts`: versioned portable JSON serializer/parser and device-specific reminder preservation.
 - `src/backup.ts`: explicit Blob download in web, Filesystem/Share in native and file picker import.
-- `src/App.tsx`: V3 UX; two grades Again/Good default, optional Hard/Easy; exact due time labels from engine preview.
+- `src/App.tsx`: V3 UX; four grades for FSRS-7/SM-2 and two for Leitner; exact due time labels from engine preview.
 - `src/reminders.ts`: opt-in native local daily reminders; no automatic permission prompts and no web scheduling claim.
 
 The engine persists seeds/full events/config, and reconstructs the selected scheduler’s card state on each change. Each recognition, production, listening and curated cloze card has its own schedule. Cards rather than words are the daily new quota unit. Recognition comes first; other modes unlock after successful recognition and spacing. Again follows the selected scheduler’s delay. Android uses native TextToSpeech. Browser speech prefers local English and can use online voices. Cloze answers are curated, not generated. Current UI self-assesses recall; it does not claim independently verified proficiency.
@@ -67,8 +65,10 @@ npm run test:browser
 # optionally set LEXORA_BROWSER_PATH to a compatible system Chromium executable
 ```
 
-Covers mobile RTL review, hidden answer, real Good/Again, pause+reload exact prompt, undo, word save/search, offline shell reopen, IndexedDB persistence, and local JSON backup export/import with rejection/confirmation/restore. Native runtime remains unverified.
+Covers mobile RTL review, all active response grades, pause+reload exact prompt, undo, word editing/search/category moves, IPA input, offline shell reopen, settings, IndexedDB persistence, and backup compatibility via isolated fixtures. Native bridge scenarios use mocks; native runtime remains unverified.
+
+With the same production preview running, use `npm run test:stress` for synthetic decks up to 5,000 words, CPU-throttled review timings, and a 100-card offline session interrupted by a page close/reopen. For the two-build service worker update check, build the previous release separately and set `LEXORA_PREVIOUS_DIST` to its absolute `dist` path before running `node tests/pwa-update.mjs`. These browser checks do not replace testing installed native builds on physical devices.
 
 ## Scope
 
-Mobile-only V3 UI, progressively disclosed details, listening/cloze, method-specific response options, settings and file backup. No deployment, paid external API, analytics tracking, store submission or signed build is included.
+Mobile-only V3 UI, progressively disclosed details, listening/cloze, method-specific response options, settings and a read-only transfer/backup preview. No deployment, paid external API, analytics tracking, store submission or signed build is included.

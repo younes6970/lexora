@@ -13,10 +13,29 @@ export const uid=():string=>globalThis.crypto.randomUUID?.()??Array.from(globalT
 export const newLocal=():LocalData=>({library:{schemaVersion:3,...initialOrganization(),words:[],engine:{engineVersion:ENGINE_VERSION,schedulerId:'fsrs:7',policy:{...DEFAULT_POLICY},seeds:[],events:[]},settings:{advancedGrades:false,reminderEnabled:false,reminderTime:'20:00'}},session:null});
 export const backupSnapshot=(d:LocalData)=>d.library;
 export function getWord(d:LocalData,id:string){return d.library.words.find(w=>w.id===id)}
+// Only cache journals prepared by the app: freeze their flat seeds/events so
+// reference equality cannot hide an in-place mutation. Unprepared callers
+// continue to get a fresh replay. Keep only the latest snapshot per engine.
+const sealedArrays=new WeakSet<object>();
+const snapshots=new WeakMap<object,{seeds:CardSeed[];events:LearningEvent[];value:LearningSnapshot}>();
+function sealJournal(journal:Journal){
+ for(const items of [journal.seeds,journal.events])if(!sealedArrays.has(items)){
+  for(const item of items)Object.freeze(item);
+  Object.freeze(items);sealedArrays.add(items);
+ }
+}
+function cacheable(journal:Journal){return sealedArrays.has(journal.seeds)&&sealedArrays.has(journal.events)}
+function rememberSnapshot(engine:object,journal:Journal,value:LearningSnapshot){
+ if(cacheable(journal))snapshots.set(engine,{seeds:journal.seeds,events:journal.events,value});
+}
 export function snapshot<S extends LearningSnapshot>(engine:{schedulerId:SchedulerId;replay(seeds:CardSeed[],events:LearningEvent[]):S},d:LocalData):S{
  const journal=d.library.engine;
  if(engine.schedulerId!==journal.schedulerId)throw new Error('Scheduler mismatch');
- return engine.replay(journal.seeds,journal.events);
+ const cached=snapshots.get(engine);
+ if(cached?.seeds===journal.seeds&&cached.events===journal.events)return cached.value as S;
+ const value=engine.replay(journal.seeds,journal.events);
+ rememberSnapshot(engine,journal,value);
+ return value;
 }
 export function applyPreferences(d:LocalData,settings:Settings,limit:number,schedulerId:SchedulerId):LocalData{
  const old=d.library.engine;
@@ -27,6 +46,7 @@ export async function prepareEngine(d:LocalData,previous?:LearningEngine,at=nowI
  const {policy,schedulerId}=d.library.engine;
  const engine=previous?.schedulerId===schedulerId&&JSON.stringify(previous.policy)===JSON.stringify(policy)
   ?previous:await createLearningEngine(policy,schedulerId);
+ sealJournal(d.library.engine);
  currentQueue(engine,d,at);
  return engine;
 }
@@ -52,7 +72,15 @@ function freshOrder(d:LocalData,resume=true){
 // The UI and session must see the full eligible queue, not the engine's
 // default 50-item preview. The engine still enforces the daily fresh budget.
 export function currentQueue(engine:LearningEngine,d:LocalData,at=nowISO()){return engine.buildQueue(snapshot(engine,d),at,MAX_QUEUE_ITEMS,freshOrder(d))}
-function withEvents(d:LocalData,s:LearningSnapshot):LocalData{return {...d,library:{...d.library,engine:{...d.library.engine,events:[...s.events]}}}}
+function withEvents(engine:LearningEngine,d:LocalData,s:LearningSnapshot):LocalData{
+ const next={...d,library:{...d.library,engine:{...d.library.engine,events:[...s.events]}}};
+ // append() already rebuilt and validated this exact event log. Reuse its
+ // snapshot on persistence and render rather than replaying the same log.
+ if(cacheable(d.library.engine)){
+  sealJournal(next.library.engine);rememberSnapshot(engine,next.library.engine,s);
+ }
+ return next;
+}
 function nextSession(engine:LearningEngine,d:LocalData,s:LearningSnapshot,at:string,session:Session):Session{
  const next=engine.buildQueue(s,at,1,freshOrder(d,false)).items[0]?.card.seed.id??null;
  return {...session,cardId:next,revealed:false,finished:!next};
@@ -76,7 +104,7 @@ export function grade(engine:LearningEngine,d:LocalData,rating:GradeName,at=nowI
  if(!session?.cardId||!session.revealed||session.finished)throw new Error('Review must be revealed before rating');
  const e:ReviewEvent={type:'review',id:eventId,cardId:session.cardId,at,rating,assessment:'self'};
  const s=engine.append(snapshot(engine,d),e,freshOrder(d));
- const next=withEvents(d,s);
+ const next=withEvents(engine,d,s);
  return {...next,session:nextSession(engine,next,s,at,{...session,reviewIds:[...session.reviewIds,eventId]})};
 }
 export function undo(engine:LearningEngine,d:LocalData,at=nowISO(),eventId=uid()):LocalData{
@@ -85,7 +113,7 @@ export function undo(engine:LearningEngine,d:LocalData,at=nowISO(),eventId=uid()
  if(!latest||latest.id!==session.reviewIds.at(-1))throw new Error('Last review changed; cannot undo safely');
  const after=engine.append(s,{type:'undo',id:eventId,at,targetReviewId:latest.id});
  // Restore revealed state of the exact reviewed card. The next grade will validate eligibility again.
- return {...withEvents(d,after),session:{...session,cardId:latest.cardId,revealed:true,reviewIds:session.reviewIds.slice(0,-1),finished:false}};
+ return {...withEvents(engine,d,after),session:{...session,cardId:latest.cardId,revealed:true,reviewIds:session.reviewIds.slice(0,-1),finished:false}};
 }
 export function endSession(d:LocalData):LocalData{return {...d,session:null}}
 function removeCards(d:LocalData,cardIds:Set<string>):LocalData{
