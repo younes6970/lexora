@@ -107,6 +107,7 @@ export function grade(engine:LearningEngine,d:LocalData,rating:GradeName,at=nowI
  const next=withEvents(engine,d,s);
  return {...next,session:nextSession(engine,next,s,at,{...session,reviewIds:[...session.reviewIds,eventId]})};
 }
+// Historical undo compatibility and replay regression fixtures only. The app does not expose a live undo action.
 export function undo(engine:LearningEngine,d:LocalData,at=nowISO(),eventId=uid()):LocalData{
  const session=d.session;if(!session?.reviewIds.length)return d;
  const s=snapshot(engine,d),latest=s.activeReviews.at(-1)?.event;

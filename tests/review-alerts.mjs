@@ -55,7 +55,9 @@ async function answer(p,label){
 }
 try{
  const p=await setup();
- await click(p,'واژه‌های نمونه');
+ await click(p,'واژه‌های نمونه');await click(p,'افزودن واژه');
+ await p.locator('#term').fill('Extra');await p.locator('#meaning').fill('اضافی');await click(p,'ذخیره واژه');
+ await p.locator('#word-form').waitFor({state:'hidden'});
  await open(p);
  const toggle=p.getByLabel('یادآوری هوشمند مرور',{exact:true});
  const info=p.getByRole('button',{name:'درباره یادآوری هوشمند مرور',exact:true});
@@ -93,10 +95,7 @@ try{
  await schedule(p,[]);
  await answer(p,/۱۰ دقیقه/);
  await schedule(p,[now+600000]);
- await click(p,'لغو پاسخ');
- await schedule(p,[]);
- await p.locator('[data-grade=good]').click();
- await schedule(p,[now+600000]);
+ assert.equal(await p.getByRole('button',{name:'لغو پاسخ',exact:true}).count(),0);
  await pause(p);
  await p.evaluate(()=>{window.unavailable=true});
  await select(p,'sm2:1');
@@ -106,8 +105,7 @@ try{
   await p.clock.setFixedTime(now+30000);
   await answer(p,/۱ روز/);
   await schedule(p,[now+day,now+30000+day]);
-  await click(p,'لغو پاسخ');
-  await schedule(p,[now+day]);
+  assert.equal(await p.getByRole('button',{name:'لغو پاسخ',exact:true}).count(),0);
   await pause(p);
  }
  await p.context().setOffline(true);
@@ -120,10 +118,10 @@ try{
  assert.equal(await p.evaluate(()=>window.jobs.length),count);
  await p.evaluate(()=>{window.unavailable=false});
  await p.context().setOffline(false);
- await schedule(p,[now+3*day,now+60000+3*day]);
+ await schedule(p,[now+3*day,...(!process.argv.includes('--focused')?[now+30000+3*day]:[]),now+60000+3*day]);
  await select(p,'fsrs:7');
- await schedule(p,[now+600000,now+660000]);
- console.log('Mocked push, grade, undo, switch, 503, offline grading and reconnect passed');
+ await schedule(p,[now+600000,...(!process.argv.includes('--focused')?[now+630000]:[]),now+660000]);
+ console.log('Mocked push, final grading, switch, 503, offline grading and reconnect passed');
  if(!process.argv.includes('--focused')){
   await select(p,'leitner:1');
   const saved=await snapshot(p);

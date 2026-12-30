@@ -20,7 +20,7 @@ try{
    await p.waitForFunction(()=>document.activeElement?.matches('.finish h2'));
    const summary=p.locator('.finish-summary');assert.match(await summary.innerText(),/۱ پاسخ ثبت شد/);assert.match(await summary.innerText(),/مرور بعدی/);
    assert.equal(await p.locator('.finish h2').count(),1);
-   const review=p.locator('.review'),close=review.getByRole('button',{name:'بازگشت',exact:true}),check=review.locator('.finish-symbol svg');
+   const review=p.locator('.review'),close=review.getByRole('button',{name:'بستن تمرین',exact:true}),check=review.locator('.finish-symbol svg');
    const closeBox=await close.boundingBox(),xBox=await close.locator('svg').boundingBox(),checkBox=await check.boundingBox(),actionBox=await review.locator('.finish-actions').boundingBox();
    assert.ok(closeBox.width>=48&&closeBox.height>=48,'Accessible close target');
    assert.ok(xBox.width>=26&&xBox.height>=26,'Prominent vector close symbol');
@@ -29,15 +29,18 @@ try{
    assert.ok(await review.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1&&getComputedStyle(el).direction==='rtl'));
    assert.equal(await review.evaluate(el=>getComputedStyle(el).backgroundColor),theme==='light'?'rgb(250, 248, 245)':'rgb(20, 24, 41)');
    const completed=(await snapshot(p)).data;assert.equal(completed.session.reviewIds.length,1);assert.equal(completed.library.engine.events.length,1);
-   // Undo remains a real scheduler action, restores the card and allows rating again.
-   await click('لغو آخرین پاسخ');await p.locator('[data-grade=good]:enabled').waitFor();
-   await p.locator('[data-grade=good]').click();await heading.waitFor();
-   const beforeClose=(await snapshot(p)).data;assert.equal(beforeClose.session.reviewIds.length,1);
-   if(theme==='light')await close.click();else await click('بازگشت به امروز');
+   // No undo or rating controls remain. Relaunching the completed session cannot modify the response.
+   assert.equal(await p.locator('.finish-actions button').count(),1);
+   assert.equal(await p.locator('[data-grade]').count(),0);
+   assert.equal(await p.getByRole('button',{name:'لغو آخرین پاسخ',exact:true}).count(),0);
+   assert.equal(completed.library.engine.events[0].type,'review');
+   await p.reload();await click('ادامه تمرین');await heading.waitFor();
+   const beforeClose=(await snapshot(p)).data;assert.deepEqual(beforeClose,completed);
+   if(theme==='light')await close.click();else await click('بازگشت');
    await review.waitFor({state:'hidden'});await p.getByRole('heading',{name:'امروز'}).waitFor();
    const closed=(await snapshot(p)).data;assert.equal(closed.session,null);assert.deepEqual(closed.library,beforeClose.library);
    assert.deepEqual(errors,[]);
-   console.log(width+'×'+height,theme,'completion layout, SVGs, focus, undo and data-safe exit passed');
+   console.log(width+'×'+height,theme,'completion layout, SVGs, focus, final grading and data-safe exit passed');
   }finally{await context.close()}
  }
 }finally{await browser.close()}

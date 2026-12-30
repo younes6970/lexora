@@ -63,9 +63,10 @@ try{
  await click('نمایش پاسخ');
  await p.locator('[data-grade=good]').click();
  await p.locator('.term').filter({hasText:'Cloud'}).waitFor();
- await click('لغو پاسخ');
- await p.locator('.meaning').waitFor();
- assert.equal(await p.locator('.term').innerText(),'Leaf');
+ assert.equal(await p.getByRole('button',{name:'لغو پاسخ',exact:true}).count(),0);
+ const afterGrade=(await snapshot(p)).data.library.engine.events;
+ assert.deepEqual(afterGrade.slice(0,-1),before.data.library.engine.events);
+ assert.equal(afterGrade.at(-1).type,'review');assert.equal(afterGrade.at(-1).rating,'good');
  await click('توقف و ادامه بعداً');
  await click('واژه‌های من');
  await click('دسته‌ها');
@@ -93,5 +94,5 @@ try{
  assert.equal((await snapshot(p)).data.library.engine.policy.newCardsPerDay,75);
  assert.deepEqual(requests,[]);
  assert.deepEqual(errors,[]);
- console.log('Legacy migration, reviewed move, method roundtrip, cross-category due order, undo, safe deletion and tab conflict passed');
+ console.log('Legacy migration, reviewed move, method roundtrip, cross-category due order, final grading, safe deletion and tab conflict passed');
 }finally{await browser.close()}

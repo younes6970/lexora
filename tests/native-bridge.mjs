@@ -142,6 +142,14 @@ try{
   await page.evaluate(()=>window.back());
   await page.locator('dialog').waitFor({state:'hidden'});
   await page.locator('#search').waitFor();
+  await page.setViewportSize({width:320,height:680});
+  await click('افزودن واژه');await page.locator('#term').fill('Final');await page.locator('#meaning').fill('نهایی');await click('ذخیره واژه');
+  await page.locator('#word-form').waitFor({state:'hidden'});
+  await click('امروز');await click('شروع مرور');await click('نمایش پاسخ');
+  await page.locator('[data-grade=good]').click();await page.locator('.finish-close:enabled').waitFor();
+  await page.evaluate(()=>window.back());await page.locator('.review').waitFor({state:'hidden'});
+  assert.equal(await page.getByRole('button',{name:'ادامه تمرین',exact:true}).count(),0);
+  await page.getByText('۱ کارت مرورشده امروز',{exact:true}).waitFor();
   assert.equal(await page.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).length),0);
   assert.deepEqual(errors,[]);
   console.log(platform,'mock permission denial/grant, speech, reduced viewport and back passed');

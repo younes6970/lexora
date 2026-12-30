@@ -51,7 +51,7 @@ try{
     const grade=p.locator('[data-grade=easy]');await grade.scrollIntoViewIfNeeded();
     assert.ok(await grade.isVisible());assert.equal(await p.locator('[data-grade] small').count(),4);
     await grade.click();await p.getByRole('heading',{name:'تمرین تمام شد'}).waitFor();
-    await click('بازگشت به امروز');await p.locator('.review').waitFor({state:'hidden'});
+    await click('بازگشت');await p.locator('.review').waitFor({state:'hidden'});
    }
    const final=(await snapshot(p)).data.library;
    assert.deepEqual(final.words,original.words);assert.deepEqual(final.engine.seeds,original.engine.seeds);

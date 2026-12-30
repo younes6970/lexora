@@ -12,7 +12,7 @@ import {Capacitor,registerPlugin} from '@capacitor/core';
 import {version as packageVersion} from '../package.json';
 import {App as NativeApp} from '@capacitor/app';
 import {type SchedulerId,getPrompt,validateWord,normalizeAnswer,type LearningEngine,type GradeName,type Prompt} from './lexora-learning-engine.ts';
-import {type LocalData,type Word,type Settings,nowISO,uid,newLocal,validateLocal,localCount,currentCard,startSession,reveal,grade,undo,endSession,saveWord,deleteWord,testedContentChanged,seedSamples,applyPreferences,prepareEngine} from './domain.ts';
+import {type LocalData,type Word,type Settings,nowISO,uid,newLocal,validateLocal,localCount,currentCard,startSession,reveal,grade,endSession,saveWord,deleteWord,testedContentChanged,seedSamples,applyPreferences,prepareEngine} from './domain.ts';
 import {loadLocal,saveLocal,LocalConflict,type RecordData} from './storage.ts';
 import {prepareAlerts,watchAlerts} from './alerts.ts';
 import {scheduleReminder,cancelReminder} from './reminders.ts';
@@ -279,12 +279,12 @@ function Speak({term,notify}:{term:string;notify:(s:string)=>void}){
  }}><Icon name="speaker"/></button>
 }
 
-function ReviewCompletion({count,nextDue,busy,onFinish,onUndo}:{count:number;nextDue:string|null;busy:boolean;onFinish:()=>void;onUndo:()=>void}){
+function ReviewCompletion({count,nextDue,busy,onFinish}:{count:number;nextDue:string|null;busy:boolean;onFinish:()=>void}){
  const heading=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{heading.current?.focus({preventScroll:true})},[]);
  return <>
   <div className="review-head finish-head">
-   <button type="button" className="icon finish-close" aria-label={t('common.back')} disabled={busy} onClick={onFinish}>
+   <button type="button" className="icon finish-close" aria-label={t('review.close')} disabled={busy} onClick={onFinish}>
     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4.5 4.5 19.5 19.5M19.5 4.5 4.5 19.5"/></svg>
    </button>
   </div>
@@ -300,8 +300,7 @@ function ReviewCompletion({count,nextDue,busy,onFinish,onUndo}:{count:number;nex
     </p>
    </div>
    <div className="finish-actions">
-    <button className="primary" disabled={busy} onClick={onFinish}>{t('review.backToday')}</button>
-    {count>0&&<button className="undo" disabled={busy} onClick={onUndo}>{t('review.undoLast')}</button>}
+    <button className="primary" disabled={busy} onClick={onFinish}>{t('common.back')}</button>
    </div>
   </div>
  </>;
@@ -325,7 +324,7 @@ export default function App(){
  }catch(e){if(mounted)setFatal(message(e))}})();return()=>{mounted=false}},[]);
  useEffect(()=>{const timer=setInterval(()=>setClock(nowISO()),20_000);const refresh=()=>setClock(nowISO());window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}},[]);
  useEffect(()=>{if(!Capacitor.isNativePlatform())return;let remove:undefined|(()=>void);let cancelled=false;
-  void NativeApp.addListener('backButton',()=>{if(lock.current||busy||settingsSavingRef.current||settingsSaving)return;if(ipaOpen)setIpaOpen(false);else if(listeningInfo)setListeningInfo(false);else if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(methodInfo!==null)setMethodInfo(null);else if(notificationInfo!==null)setNotificationInfo(null);else if(settings)setSettings(false);else if(reviewOpen){setReviewOpen(false);setTab('today')}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
+  void NativeApp.addListener('backButton',()=>{if(lock.current||busy||settingsSavingRef.current||settingsSaving)return;if(ipaOpen)setIpaOpen(false);else if(listeningInfo)setListeningInfo(false);else if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(methodInfo!==null)setMethodInfo(null);else if(notificationInfo!==null)setNotificationInfo(null);else if(settings)setSettings(false);else if(reviewOpen){if(recordRef.current?.data.session?.finished){void commit(d=>endSession(d)).then(saved=>{if(saved){setReviewOpen(false);setTab('today')}})}else{setReviewOpen(false);setTab('today')}}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
   return()=>{cancelled=true;remove?.()};
  },[editor,managing,settings,reviewOpen,tab,busy,settingsSaving,methodInfo,notificationInfo,listeningInfo,ipaOpen]);
  async function commit(change:(d:LocalData,e:LearningEngine)=>LocalData,backup=false,inlineError=false):Promise<boolean>{
@@ -386,7 +385,6 @@ export default function App(){
  const pause=()=>{setReviewOpen(false);setTab('today')};
  const finish=async()=>{if(await commit(d=>endSession(d))){setReviewOpen(false);setTab('today')}};
  const doGrade=async(name:GradeName)=>{if(toastTimer.current)clearTimeout(toastTimer.current);setToast('');await commit((d,e)=>{if(d!==data||e!==engine)throw new LocalizedError('review.cardChanged');return grade(e,d,name)})};
- const doUndo=async()=>{if(await commit((d,e)=>undo(e,d)))notify(t('review.undone'))};
  let preview:Readonly<Record<GradeName,string>>|undefined;
  if(card&&snap&&session?.revealed){try{preview=engine.preview(snap,card.seed.id,clock)}catch{}}
  const selectedWord=data.library.words.find(w=>w.id===editor);
@@ -419,9 +417,9 @@ export default function App(){
  </div>
  {reviewOpen&&hasSession&&<section className="review" aria-label={t('review.label')}>
  {session!.finished||!card||!prompt?
- <ReviewCompletion count={session!.reviewIds.length} nextDue={q?.nextDueAt?relative(q.nextDueAt,clock):null} busy={busy} onFinish={()=>void finish()} onUndo={()=>void doUndo()}/>:
+ <ReviewCompletion count={session!.reviewIds.length} nextDue={q?.nextDueAt?relative(q.nextDueAt,clock):null} busy={busy} onFinish={()=>void finish()}/>:
  <>
- <div className="review-head"><button className="icon" aria-label={t('review.pause')} onClick={pause}>Ⅱ</button><div className="review-heading"><b>{t('review.title')}</b><br/><small>{fa(session!.reviewIds.length+1)} · {modeName[card.seed.kind]}</small></div>{session!.reviewIds.length>0&&<button className="undo" disabled={busy} onClick={()=>void doUndo()}>{t('review.undo')}</button>}</div>
+ <div className="review-head"><button className="icon" aria-label={t('review.pause')} onClick={pause}>Ⅱ</button><div className="review-heading"><b>{t('review.title')}</b><br/><small>{fa(session!.reviewIds.length+1)} · {modeName[card.seed.kind]}</small></div></div>
  <div className="track" role="progressbar" aria-label={t('review.progress')} aria-valuenow={Math.min(99,Math.round(session!.reviewIds.length/Math.max(1,session!.initialCount)*100))} aria-valuemin={0} aria-valuemax={100}><i style={{width:Math.min(99,session!.reviewIds.length/Math.max(1,session!.initialCount)*100)+'%'}}/></div>
  <div className="review-center"><div className="card-wrap"><div key={card.seed.id+String(session!.revealed)} className={'flash card-enter '+(!session!.revealed&&card.seed.kind!=='listening'?'tap':'')} data-side={session!.revealed?'back':'front'} onClick={()=>{if(!session!.revealed&&card.seed.kind!=='listening')void commit(d=>reveal(d))}}>
  {!session!.revealed&&card.schedule.isNew&&<span className="prompt">{t('review.fresh')}</span>}

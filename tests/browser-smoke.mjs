@@ -57,8 +57,10 @@ try{
  await page.getByText('۱ کارت مرورشده امروز',{exact:true}).waitFor();
  await page.reload();await page.getByRole('button',{name:'ادامه تمرین'}).click();
  assert.equal(await page.locator('.term').textContent(),second);
- await page.getByRole('button',{name:'لغو پاسخ',exact:true}).click();
- await page.locator('.meaning').waitFor();assert.equal(await page.locator('.term').textContent(),first);
+ assert.equal(await page.getByRole('button',{name:'لغو پاسخ',exact:true}).count(),0);
+ const committed=(await snapshot(page)).data.library.engine.events;
+ assert.equal(committed.length,1);assert.equal(committed[0].rating,'good');
+ await page.getByRole('button',{name:'نمایش پاسخ'}).click();
  await page.locator('[data-grade=again]').click();
  await page.getByRole('button',{name:'توقف و ادامه بعداً'}).click();
  await page.getByRole('button',{name:'افزودن واژه'}).click();
@@ -202,8 +204,7 @@ try{
   assert.equal(await p.getByText('تمرین تمام شد',{exact:true}).count(),1);
   assert.match(await p.locator('.finish p').innerText(),/۱ پاسخ ثبت شد/);
   assert.match(await p.locator('.finish p').innerText(),/مرور بعدی/);
-  await click('لغو آخرین پاسخ');await p.locator('.meaning').waitFor();
-  await p.locator('[data-grade=good]').click();await click('بازگشت به امروز');await p.locator('.review').waitFor({state:'hidden'});
+  assert.equal(await p.locator('.finish-actions button').count(),1);await click('بازگشت');await p.locator('.review').waitFor({state:'hidden'});
   await p.getByRole('heading',{name:'مرورها تمام شد'}).waitFor();
   await p.getByText(/^مرور بعدی /).waitFor();
   assert.equal(await p.locator('main .hero button').count(),0);
@@ -233,7 +234,7 @@ try{
    assert.equal(await p.locator('.flash .meaning').innerText(),mode==='جمله'?'window':'Window');
    assert.equal(await p.locator('.flash .prompt,.flash .hint').count(),0);
    assert.ok(await p.locator('.review').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).direction==='rtl'));
-   await p.locator('[data-grade=good]').click();await click('بازگشت به امروز');await p.locator('.review').waitFor({state:'hidden'});
+   await p.locator('[data-grade=good]').click();await click('بازگشت');await p.locator('.review').waitFor({state:'hidden'});
   }
   // Dismissing an explicit aliases-reset warning must leave the saved word untouched.
   await click('واژه‌های من');await p.locator('.word-row').filter({hasText:'Window'}).click();
@@ -250,5 +251,5 @@ try{
   await p.keyboard.press('Escape');
  }finally{await rest.close()}
  assert.deepEqual(errors,[]);
- console.log('Mobile Chromium smoke passed: all four card modes, simplified review and finish, RTL bounds, hidden answer, actual grade intervals, resume, undo, local vocabulary, offline reopen and read-only transfer preview. No page errors.');
+ console.log('Mobile Chromium smoke passed: all four card modes, simplified review and finish, RTL bounds, hidden answer, actual grade intervals, resume, final grading, local vocabulary, offline reopen and read-only transfer preview. No page errors.');
 }finally{await browser.close()}
