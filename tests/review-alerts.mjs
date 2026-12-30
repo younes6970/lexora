@@ -34,9 +34,9 @@ const open=p=>click(p,'تنظیمات');
 const pause=p=>click(p,'توقف و ادامه بعداً');
 async function select(p,id){
  await open(p);
- await p.locator('input[value="'+id+'"]').check();
  p.once('dialog',d=>d.accept());
- await click(p,'ذخیره تنظیمات');
+ await p.locator('input[value="'+id+'"]').check();
+ await click(p,'بازگشت');
  await p.locator('.settings-page').waitFor({state:'hidden'});
 }
 async function schedule(p,times){
@@ -77,16 +77,17 @@ try{
  assert.equal(await toggle.isChecked(),false);
  assert.equal(await p.evaluate(()=>window.permissionRequests),1);
  await p.evaluate(()=>{window.allow=true;Notification.permission='default'});
- const jobsBefore=await p.evaluate(()=>window.jobs.length);
  await toggle.click();
  await p.waitForFunction(()=>document.querySelector('.notification-option input').checked);
  assert.equal(await p.evaluate(()=>window.permissionRequests),2);
- assert.equal(await p.evaluate(()=>window.jobs.length),jobsBefore);
+ await p.locator('#settings-form[aria-busy="false"]').waitFor();
+ assert.equal((await snapshot(p)).data.library.settings.reviewAlerts,true);
+ assert.ok(await p.locator('.settings-page').isVisible());
  await toggle.uncheck();
  await toggle.click();
  await p.waitForFunction(()=>document.querySelector('.notification-option input').checked);
  assert.equal(await p.evaluate(()=>window.permissionRequests),2);
- await click(p,'ذخیره تنظیمات');
+ await click(p,'بازگشت');
  await p.locator('.settings-page').waitFor({state:'hidden'});
  assert.equal(await p.evaluate(()=>window.permissionRequests),2);
  await schedule(p,[]);

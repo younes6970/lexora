@@ -50,18 +50,18 @@ try{
    assert.ok(await radio('fsrs:7').isChecked());
    assert.equal(await p.locator('input[name=daily-limit]:checked').inputValue(),'75');
   }
-  // An unsaved choice remains intact; just reading a different method does not choose or save it.
-  await radio('sm2:1').check();
+  // A saved choice remains intact; just reading a different method does not choose or save it.
+  p.once('dialog',d=>d.accept());await radio('sm2:1').check();
   await info(scenarios[2][1]).click();
   await sheet.waitFor();
   await p.keyboard.press('Escape');await sheet.waitFor({state:'hidden'});
   assert.ok(await radio('sm2:1').isChecked());
   await click('بازگشت');await settings.waitFor({state:'hidden'});
   await click('تنظیمات');
-  assert.ok(await radio('fsrs:7').isChecked());
-  assert.equal(await p.locator('input[name=daily-limit]:checked').inputValue(),'10');
+  assert.ok(await radio('sm2:1').isChecked());
+  assert.equal(await p.locator('input[name=daily-limit]:checked').inputValue(),'75');
   assert.deepEqual(errors,[]);
-  console.log(width,'method guides, offline reading, three dismissal paths, focus and unsaved choices passed');
+  console.log(width,'method guides, offline reading, three dismissal paths, focus and saved choices passed');
   await p.close();
  }
 }finally{await browser.close()}

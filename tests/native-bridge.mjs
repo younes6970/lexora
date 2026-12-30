@@ -22,6 +22,10 @@ try{
      if(name==='getInfo')return {version:'2.3.4'};
      if(name==='requestPermissions'||name==='checkPermissions')return {display:window.allow?'granted':'denied'};
      if(name==='getPending')return {notifications:[]};
+     if(name==='schedule'&&options.notifications?.some(n=>n.id===77101)){
+      if(window.failDailySchedule){window.failDailySchedule=false;throw new Error('test schedule failure')}
+      if(window.holdDailySchedule){window.holdDailySchedule=false;await new Promise(resolve=>{window.releaseDailySchedule=resolve})}
+     }
     }
    };
    speechSynthesis.getVoices=()=>[];
@@ -68,26 +72,46 @@ try{
   await page.evaluate(()=>{window.allow=true});
   await reminder.click();await page.locator('#reminder-time').waitFor();
   await page.locator('#reminder-time').fill('21:15');
+  const idle=page.locator('#settings-form[aria-busy="false"]');
+  await idle.waitFor();
+  // Failed rescheduling restores the stored time and the previous native job.
+  await page.evaluate(()=>{window.failDailySchedule=true});
+  await page.locator('#reminder-time').fill('22:30');
+  await idle.waitFor();await page.locator('#settings-save-error').waitFor();
+  assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
+  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='schedule'&&c.options.notifications?.some(n=>n.id===77101)).at(-1).options.notifications[0].schedule.on.minute),15);
+  // A deliberately pending native action cannot be interrupted by Android Back.
+  await page.evaluate(()=>{window.holdDailySchedule=true});
+  await page.locator('#reminder-time').fill('21:30');
+  await page.waitForFunction(()=>typeof window.releaseDailySchedule==='function');
+  await page.evaluate(()=>window.back());
+  assert.ok(await page.locator('.settings-page').isVisible());
+  await page.evaluate(()=>window.releaseDailySchedule());
+  await idle.waitFor();
+  assert.equal(await page.locator('#reminder-time').inputValue(),'21:30');
+  await page.locator('#reminder-time').fill('21:15');await idle.waitFor();
   await reminder.uncheck();assert.equal(await page.locator('#reminder-time').count(),0);
   await reminder.click();await page.locator('#reminder-time').waitFor();
   assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
   await reminder.uncheck();
+  const dailySchedules=await page.evaluate(()=>window.calls.filter(c=>c.name==='schedule'&&c.options.notifications?.some(n=>n.id===77101)).length);
   await review.click();
   await page.waitForFunction(()=>document.querySelector('.notification-option input').checked);
-  assert.ok(await page.evaluate(()=>!window.calls.some(c=>c.name==='schedule')));
+  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='schedule'&&c.options.notifications?.some(n=>n.id===77101)).length),dailySchedules);
   await review.uncheck();
   // Scheduling and disabling a real saved preference must not erase the selected time.
   await reminder.click();await page.locator('#reminder-time').waitFor();assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
   const requests=await page.evaluate(()=>window.calls.filter(c=>c.name==='requestPermissions').length);
-  await click('ذخیره تنظیمات');await page.locator('.settings-page').waitFor({state:'hidden'});
+  await click('بازگشت');await page.locator('.settings-page').waitFor({state:'hidden'});
   assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='requestPermissions').length),requests);
   assert.ok(await page.evaluate(()=>window.calls.some(c=>c.name==='schedule'&&c.options.notifications?.some(n=>n.id===77101&&n.title==='Lexeno'&&n.schedule.on.hour===21&&n.schedule.on.minute===15))));
   await click('تنظیمات');assert.ok(await reminder.isChecked());assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
   const cancels=await page.evaluate(()=>window.calls.filter(c=>c.name==='cancel'&&c.options.notifications?.some(n=>n.id===77101)).length);
-  await reminder.uncheck();await click('ذخیره تنظیمات');await page.locator('.settings-page').waitFor({state:'hidden'});
+  await reminder.uncheck();await click('بازگشت');await page.locator('.settings-page').waitFor({state:'hidden'});
   assert.ok(await page.evaluate(before=>window.calls.filter(c=>c.name==='cancel'&&c.options.notifications?.some(n=>n.id===77101)).length>before,cancels));
   await click('تنظیمات');assert.equal(await page.locator('#reminder-time').count(),0);
   await reminder.click();await page.locator('#reminder-time').waitFor();assert.equal(await page.locator('#reminder-time').inputValue(),'21:15');
+  await page.locator('#settings-form[aria-busy="false"]').waitFor();
   await page.evaluate(()=>window.back());
   await page.locator('.settings-page').waitFor({state:'hidden'});
   await click('واژه‌های من');

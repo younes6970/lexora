@@ -10,16 +10,15 @@ try{
   const click=name=>page.getByRole('button',{name,exact:true}).click();
   const open=()=>click('تنظیمات');
   const radio=id=>page.locator('input[name=scheduler][value="'+id+'"]');
-  const save=()=>click('ذخیره تنظیمات');
   const pause=()=>click('توقف و ادامه بعداً');
-  const confirm=async accept=>{
+  const confirm=async (id,accept)=>{
    const dialog=page.waitForEvent('dialog');
-   const submit=save();
+   const submit=radio(id).click();
    const d=await dialog;
    const message=d.message();
    await (accept?d.accept():d.dismiss());
    await submit;
-   if(accept)await page.locator('.settings-page').waitFor({state:'hidden'});
+   if(accept){await click('بازگشت');await page.locator('.settings-page').waitFor({state:'hidden'})}
    return message;
   };
   await page.goto(process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175');
@@ -35,8 +34,7 @@ try{
   assert.ok(await page.locator('.method').evaluateAll(rows=>rows.length===3&&rows.every(r=>r.clientHeight>=44&&r.scrollWidth<=r.clientWidth)));
   await radio('sm2:1').focus();
   assert.ok(await radio('sm2:1').evaluate(r=>r===document.activeElement));
-  await radio('sm2:1').check();
-  assert.match(await confirm(false),/جلسه/);
+  assert.match(await confirm('sm2:1',false),/جلسه/);
   assert.ok(await radio('fsrs:7').isChecked());
   await click('بازگشت');
   await click('ادامه تمرین');
@@ -44,13 +42,11 @@ try{
   await pause();
   await open();
   assert.equal(await page.getByLabel(/۴ گزینه پاسخ/).count(),0);
-  await radio('sm2:1').check();
-  assert.match(await confirm(true),/جلسه/);
+  assert.match(await confirm('sm2:1',true),/جلسه/);
   for(const [id,count] of [['sm2:1',4],['leitner:1',2],['fsrs:7',4]]){
    if(id!=='sm2:1'){
     await open();
-    await radio(id).check();
-    await confirm(true);
+    await confirm(id,true);
    }
    await page.reload();
    await open();

@@ -29,9 +29,10 @@ try{
    await p.getByRole('button',{name:'درباره روش FSRS-7 (پیشنهادی)',exact:true}).click();
    await p.locator('dialog[open]').waitFor();assert.equal(await p.locator('dialog[open]').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(30, 36, 57)');
    await p.keyboard.press('Escape');await p.locator('dialog[open]').waitFor({state:'hidden'});
-   await p.locator('.settings-head button').click();await mode('light');
-   await click('تنظیمات');assert.equal(await light.isChecked(),true);await dark.check();
-   await click('ذخیره تنظیمات');await p.locator('.settings-page').waitFor({state:'hidden'});await mode('dark');
+   await p.locator('.settings-head button').click();await mode('dark');
+   await click('تنظیمات');assert.equal(await dark.isChecked(),true);
+   assert.equal(await p.getByRole('button',{name:'ذخیره تنظیمات',exact:true}).count(),0);
+   await click('بازگشت');await p.locator('.settings-page').waitFor({state:'hidden'});await mode('dark');
    assert.deepEqual((await snapshot(p)).data,before.data);
    assert.equal(await p.evaluate(()=>localStorage.getItem('lexeno.theme.v1')),'dark');
    await p.reload();await p.locator('.hero button:enabled').waitFor();await mode('dark');
@@ -53,11 +54,11 @@ try{
    await p.locator('.review-head button').first().click();
    await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
    await context.setOffline(true);await p.reload();await p.locator('.hero button:enabled').waitFor();await mode('dark');
-   await click('تنظیمات');await light.check();await mode('light');await click('ذخیره تنظیمات');
+   await click('تنظیمات');await light.check();await mode('light');await click('بازگشت');
    await p.locator('.settings-page').waitFor({state:'hidden'});await mode('light');await p.reload();await p.locator('.hero button:enabled').waitFor();await mode('light');
    assert.equal(await p.evaluate(()=>localStorage.getItem('lexeno.theme.v1')),'light');
    assert.deepEqual(errors,[]);
-   console.log(width,'explicit appearance, preview/cancel, saved reload, all key surfaces, OS override and offline passed');
+   console.log(width,'explicit appearance, immediate save, saved reload, all key surfaces, OS override and offline passed');
   }finally{await context.close()}
  }
 }finally{await browser.close()}

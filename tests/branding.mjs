@@ -25,7 +25,7 @@ try{
    const bounds=await brand.boundingBox();assert.ok(bounds&&bounds.x>=0&&bounds.x+bounds.width<=width);
    await p.getByRole('button',{name:'تنظیمات',exact:true}).click();
    await p.getByRole('radio',{name:theme==='light'?'تاریک':'روشن',exact:true}).check();
-   await p.getByRole('button',{name:'ذخیره تنظیمات',exact:true}).click();
+   await p.getByRole('button',{name:'بازگشت',exact:true}).click();
    await p.locator('.settings-page').waitFor({state:'hidden'});
    const other=theme==='light'?'dark':'light';
    assert.equal(await brand.getAttribute('src'),'/brand/wordmark-'+other+'.svg');

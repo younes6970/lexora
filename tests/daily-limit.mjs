@@ -16,7 +16,7 @@ try{
   const radios=group.getByRole('radio'),selected=group.locator('input:checked');
   const choose=value=>group.locator('input[value="'+value+'"]').check();
   const open=()=>click('تنظیمات');
-  const save=async()=>{await click('ذخیره تنظیمات');await p.locator('.settings-page').waitFor({state:'hidden'})};
+  const save=async()=>{await click('بازگشت');await p.locator('.settings-page').waitFor({state:'hidden'})};
   await p.goto(process.env.LEXORA_TEST_URL||'http://127.0.0.1:4175');
   await click('واژه‌های نمونه');
   await open();
@@ -29,8 +29,15 @@ try{
   await reviewOnly.check();assert.equal(await selected.inputValue(),'0');
   await p.locator('#new-limit-review-only').waitFor();
   await choose('5');assert.equal(await selected.inputValue(),'5');
+  await p.locator('#settings-form[aria-busy="false"]').waitFor();
+  assert.ok(await p.locator('.settings-page').isVisible());
+  const stored=await snapshot(p);
+  assert.equal(stored.data.library.engine.policy.newCardsPerDay,5);
+  const revision=()=>p.evaluate(()=>new Promise((resolve,reject)=>{const r=indexedDB.open('lexora.local.v1',1);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result,tx=db.transaction('state','readonly'),record=tx.objectStore('state').get('active');tx.oncomplete=()=>{db.close();resolve(record.result.revision)};tx.onabort=()=>reject(tx.error)}}));
+  const savedRevision=await revision();
+  await choose('5');assert.deepEqual((await snapshot(p)).data,stored.data);assert.equal(await revision(),savedRevision);
   assert.equal(await p.locator('#new-limit-review-only').count(),0);
-  await click('بازگشت');await open();assert.equal(await selected.inputValue(),'10');
+  await click('بازگشت');await open();assert.equal(await selected.inputValue(),'5');
   await choose('0');await save();
   await p.getByRole('heading',{name:'مرورها تمام شد',exact:true}).waitFor();
   assert.equal(await p.getByRole('button',{name:'شروع مرور',exact:true}).count(),0);
@@ -44,7 +51,7 @@ try{
    await seed(p,fixture);await open();
    assert.deepEqual(await radios.evaluateAll(els=>els.map(el=>el.value)),[...presets,'20']);
    assert.equal(await selected.inputValue(),'20');
-   await choose('75');await choose('20');await save();
+   await click('بازگشت');
    await p.reload();await open();assert.equal(await selected.inputValue(),'20');
    // Saving an unrelated setting cannot silently clamp or round an imported cap.
    const old=await snapshot(p);

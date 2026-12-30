@@ -44,7 +44,8 @@ try{
  const canSetTheme=await p.getByRole('radio',{name:'تاریک',exact:true}).count()>0;
  if(canSetTheme){
   await p.getByRole('radio',{name:'تاریک',exact:true}).check();
-  await p.getByRole('button',{name:'ذخیره تنظیمات',exact:true}).click();
+  const save=p.getByRole('button',{name:'ذخیره تنظیمات',exact:true});
+  if(await save.count())await save.click();else await p.locator('.settings-page header button').first().click();
  }else await p.locator('.settings-page header button').first().click();
  await p.locator('.settings-page').waitFor({state:'hidden'});
  const storedBefore=(await snapshot(p)).data;

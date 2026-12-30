@@ -37,7 +37,7 @@ try{
    },Object.values(ipaGroups).join(' ')+' / ˈ ˌ ː');
    await actualFont('#ipa-font-probe','Andika');
    await page.locator('#ipa-font-probe').evaluate(el=>el.remove());
-   await click('تنظیمات');await page.getByRole('radio',{name:'تاریک',exact:true}).check();await click('ذخیره تنظیمات');
+   await click('تنظیمات');await page.getByRole('radio',{name:'تاریک',exact:true}).check();await click('بازگشت');
    await page.locator('.settings-page').waitFor({state:'hidden'});
    await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>undefined));
    await page.reload();await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);

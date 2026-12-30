@@ -1,4 +1,4 @@
-import {applyTheme,getSavedTheme,saveTheme,type Theme} from './theme.ts';
+import {getSavedTheme,saveTheme} from './theme.ts';
 import {BRAND_NAME,BRAND_TAGLINE} from './brand.ts';
 import {IpaKeyboard,fieldProps as ipaProps} from './IpaField.tsx';
 import {t,formatNumber,uiMessage,LocalizedError} from './i18n.ts';
@@ -140,55 +140,58 @@ function AppVersion(){
  return <footer className="brand-footer"><Brand/><p className="brand-tagline" lang="en" dir="ltr">{BRAND_TAGLINE}</p><p className="app-version">{t('settings.version')} <bdi dir="ltr">{version}</bdi></p></footer>;
 }
 
-function SettingsPage({data,onClose,onSave,busy,onSavingChange,onMethodInfo,onNotificationInfo}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId,theme:Theme)=>Promise<void>;busy:boolean;onSavingChange:(saving:boolean)=>void;onMethodInfo:(method:SchedulerId)=>void;onNotificationInfo:(kind:NotificationKind)=>void}){
+function SettingsPage({data,onClose,onSave,busy,onSavingChange,onMethodInfo,onNotificationInfo}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId)=>Promise<void>;busy:boolean;onSavingChange:(saving:boolean)=>void;onMethodInfo:(method:SchedulerId)=>void;onNotificationInfo:(kind:NotificationKind)=>void}){
  const [theme,setTheme]=useState(getSavedTheme);
- useEffect(()=>()=>applyTheme(getSavedTheme()),[]);
  const [method,setMethod]=useState(data.library.engine.schedulerId);
  const [prefs,setPrefs]=useState(data.library.settings),[limit,setLimit]=useState(data.library.engine.policy.newCardsPerDay),[error,setError]=useState(''),[saving,setSaving]=useState(false);
  const [permissionPending,setPermissionPending]=useState(false),[alertError,setAlertError]=useState('');
+ const savingRef=useRef(false);
  const locked=busy||saving||permissionPending;
- async function toggleNotification(kind:NotificationKind,enabled:boolean){
-  if(locked)return;
-  setAlertError('');
-  if(!enabled){setPrefs(v=>({...v,[kind]:false}));return}
-  setPermissionPending(true);onSavingChange(true);
-  try{
-   await prepareAlerts({review:kind==='reviewAlerts'});
-   setPrefs(v=>({...v,[kind]:true}));
-  }catch(e){setAlertError(message(e))}
-  finally{setPermissionPending(false);onSavingChange(false)}
- }
- const savedLimit=data.library.engine.policy.newCardsPerDay;
- const legacyLimit=dailyLimitChoices.includes(savedLimit)?null:savedLimit;
  const native=Capacitor.isNativePlatform();
  const page=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null);
  useLayerViewport(page);
  useEffect(()=>{heading.current?.focus({preventScroll:true})},[]);
  useEffect(()=>{if(error)page.current?.querySelector('#settings-save-error')?.scrollIntoView({block:'nearest'})},[error]);
  useEffect(()=>{if(alertError)page.current?.querySelector('#settings-notification-error')?.scrollIntoView({block:'nearest'})},[alertError]);
- async function handle(e:FormEvent){e.preventDefault();
- if(locked)return;
- if(method!==data.library.engine.schedulerId){
-  if(!window.confirm(data.session?t('settings.confirmMethodWithSession'):t('settings.confirmMethod'))){
-   setMethod(data.library.engine.schedulerId);return;
-  }
+ const savedLimit=data.library.engine.policy.newCardsPerDay;
+ const legacyLimit=dailyLimitChoices.includes(savedLimit)?null:savedLimit;
+ function close(){if(!locked&&!savingRef.current)onClose()}
+ // Each action writes a complete snapshot once. While permission, scheduling or
+ // IndexedDB is pending, block another action and navigation (including native Back).
+ async function update(nextPrefs:Settings,nextLimit:number,nextMethod:SchedulerId,permission?:NotificationKind){
+  if(locked||savingRef.current)return;
+  const previous=data.library.settings,previousMethod=data.library.engine.schedulerId;
+  if(nextMethod===previousMethod&&nextLimit===savedLimit&&JSON.stringify(nextPrefs)===JSON.stringify(previous))return;
+  if(nextMethod!==previousMethod&&!window.confirm(data.session?t('settings.confirmMethodWithSession'):t('settings.confirmMethod')))return;
+  savingRef.current=true;setSaving(true);onSavingChange(true);setError('');setAlertError('');
+  const changed=native&&(nextPrefs.reminderEnabled!==previous.reminderEnabled||(nextPrefs.reminderEnabled&&nextPrefs.reminderTime!==previous.reminderTime));
+  let reminderAttempted=false;
+  try{
+   if(permission){setPermissionPending(true);await prepareAlerts({review:permission==='reviewAlerts'});setPermissionPending(false)}
+   setPrefs(nextPrefs);setLimit(nextLimit);setMethod(nextMethod);
+   if(changed){reminderAttempted=true;if(nextPrefs.reminderEnabled)await scheduleReminder(nextPrefs.reminderTime);else await cancelReminder()}
+   await onSave(nextPrefs,nextLimit,nextMethod);
+  }catch(e){
+   setPrefs(previous);setLimit(savedLimit);setMethod(previousMethod);
+   let failure=message(e);
+   if(reminderAttempted){try{if(previous.reminderEnabled)await scheduleReminder(previous.reminderTime);else await cancelReminder()}catch{failure=t('settings.checkAlerts',{error:failure})}}
+   if(permission)setAlertError(failure);else setError(failure);
+  }finally{savingRef.current=false;setPermissionPending(false);setSaving(false);onSavingChange(false)}
  }
- setError('');setSaving(true);onSavingChange(true);
- const changed=native&&(prefs.reminderEnabled!==data.library.settings.reminderEnabled||(prefs.reminderEnabled&&prefs.reminderTime!==data.library.settings.reminderTime));
- try{if(prefs.reviewAlerts&&!data.library.settings.reviewAlerts)await prepareAlerts({request:false});
- if(changed){if(prefs.reminderEnabled)await scheduleReminder(prefs.reminderTime);else await cancelReminder()}
-  await onSave(prefs,limit,method,theme);
- }catch(e){if(changed){try{if(data.library.settings.reminderEnabled)await scheduleReminder(data.library.settings.reminderTime);else await cancelReminder()}catch{setError(t('settings.checkAlerts',{error:message(e)}));setSaving(false);return}}setError(message(e))}finally{setSaving(false);onSavingChange(false)}}
- return <section ref={page} className="app settings-page" aria-labelledby="settings-heading" onKeyDown={e=>{if(e.key==='Escape'&&!locked)onClose()}}>
- <header className="settings-head"><button type="button" className="icon" aria-label={t('common.back')} disabled={locked} onClick={onClose}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><h1 ref={heading} id="settings-heading" tabIndex={-1}>{t('common.settings')}</h1></header>
+ function toggleNotification(kind:NotificationKind,enabled:boolean){
+  if(enabled===!!prefs[kind])return;
+  void update({...prefs,[kind]:enabled},limit,method,enabled?kind:undefined);
+ }
+ return <section ref={page} className="app settings-page" aria-labelledby="settings-heading" onKeyDown={e=>{if(e.key==='Escape')close()}}>
+ <header className="settings-head"><button type="button" className="icon" aria-label={t('common.back')} disabled={locked} onClick={close}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button><h1 ref={heading} id="settings-heading" tabIndex={-1}>{t('common.settings')}</h1></header>
  <main className="settings-body">
- <form id="settings-form" onSubmit={handle}>
+ <div id="settings-form" aria-busy={locked}>
  <fieldset className="theme-settings" disabled={locked}>
  <legend>{t('settings.theme')}</legend>
  <div className="theme-options">
  {(['light','dark'] as const).map(value=><label key={value} className="theme-option">
   <input type="radio" name="theme" value={value} checked={theme===value}
-   onChange={()=>{setTheme(value);applyTheme(value)}}/>
+   onChange={()=>{if(!locked&&!savingRef.current&&value!==theme){setTheme(value);saveTheme(value)}}}/>
   <span className={'theme-symbol '+value} aria-hidden="true">{value==='light'?'☀':'☾'}</span>
   <span>{t(value==='light'?'settings.themeLight':'settings.themeDark')}</span>
  </label>)}
@@ -197,7 +200,7 @@ function SettingsPage({data,onClose,onSave,busy,onSavingChange,onMethodInfo,onNo
  <fieldset className="methods" disabled={locked}>
  <legend>{t('settings.method')}</legend>
  {methods.map(({id,title,hint})=><div key={id} className="method">
- <label className="method-choice"><input type="radio" name="scheduler" value={id} checked={method===id} onChange={()=>setMethod(id)}/>
+ <label className="method-choice"><input type="radio" name="scheduler" value={id} checked={method===id} onChange={()=>void update(prefs,limit,id)}/>
  <span><strong>{title}</strong><small>{hint}</small></span></label>
  <InfoButton label={t('settings.methodInfo.open',{method:title})} onClick={()=>onMethodInfo(id)}/></div>)}
  </fieldset>
@@ -205,11 +208,11 @@ function SettingsPage({data,onClose,onSave,busy,onSavingChange,onMethodInfo,onNo
  <legend>{t('settings.newLimit')}</legend>
  <div className="limit-options">
  {dailyLimitChoices.map(value=><label key={value} className={value===0?"limit-option limit-review-only":"limit-option"}>
-  <input type="radio" name="daily-limit" value={value} checked={limit===value} aria-label={value===0?t('settings.newLimitZero'):t('settings.newLimitOption',{count:fa(value)})} onChange={()=>setLimit(value)}/>
+  <input type="radio" name="daily-limit" value={value} checked={limit===value} aria-label={value===0?t('settings.newLimitZero'):t('settings.newLimitOption',{count:fa(value)})} onChange={()=>void update(prefs,value,method)}/>
   <span>{value===0?t('settings.newLimitReviewOnlyLabel'):fa(value)}</span>
  </label>)}
  {legacyLimit!==null&&<label className="limit-option limit-legacy">
-  <input type="radio" name="daily-limit" value={legacyLimit} checked={limit===legacyLimit} onChange={()=>setLimit(legacyLimit)}/>
+  <input type="radio" name="daily-limit" value={legacyLimit} checked={limit===legacyLimit} onChange={()=>void update(prefs,legacyLimit,method)}/>
   <span>{t('settings.newLimitPrevious',{count:fa(legacyLimit)})}</span>
  </label>}
  </div>
@@ -220,19 +223,18 @@ function SettingsPage({data,onClose,onSave,busy,onSavingChange,onMethodInfo,onNo
  <legend>{t('settings.notifications')}</legend>
  {(['reviewAlerts',...(native?['reminderEnabled']:[])] as NotificationKind[]).map(kind=><div className="notification-option" key={kind}>
   <label className="check-label"><input type="checkbox" role="switch" checked={!!prefs[kind]}
-   onChange={e=>void toggleNotification(kind,e.target.checked)}/>{notificationTitles[kind]}</label>
+   onChange={e=>toggleNotification(kind,e.target.checked)}/>{notificationTitles[kind]}</label>
   <InfoButton label={t('settings.alertInfo.open',{name:notificationTitles[kind]})} onClick={()=>onNotificationInfo(kind)}/>
  </div>)}
- {native&&prefs.reminderEnabled&&<><label htmlFor="reminder-time">{t('settings.reminderTime')}</label><input id="reminder-time" type="time" value={prefs.reminderTime} onChange={e=>setPrefs(v=>({...v,reminderTime:e.target.value}))}/></>}
+ {native&&prefs.reminderEnabled&&<><label htmlFor="reminder-time">{t('settings.reminderTime')}</label><input id="reminder-time" type="time" value={prefs.reminderTime} onChange={e=>{if(/^([01]\d|2[0-3]):[0-5]\d$/.test(e.target.value))void update({...prefs,reminderTime:e.target.value},limit,method)}}/></>}
  {permissionPending&&<p role="status" className="thin">{t('settings.alertInfo.requesting')}</p>}
  {alertError&&<p id="settings-notification-error" role="alert" className="error">{alertError}</p>}
  </fieldset>
  {error&&<p id="settings-save-error" role="alert" className="error">{error}</p>}
- </form>
+ </div>
  <BackupPane/>
  <AppVersion/>
  </main>
- <div className="settings-footer"><button form="settings-form" className="primary" type="submit" disabled={locked}>{t('settings.save')}</button></div>
  </section>
 }
 const deviceSpeech=registerPlugin<{speak(options:{term:string}):Promise<void>}>('DeviceSpeech');
@@ -254,6 +256,34 @@ function Speak({term,notify}:{term:string;notify:(s:string)=>void}){
  }}><Icon name="speaker"/></button>
 }
 
+function ReviewCompletion({count,nextDue,busy,onFinish,onUndo}:{count:number;nextDue:string|null;busy:boolean;onFinish:()=>void;onUndo:()=>void}){
+ const heading=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{heading.current?.focus({preventScroll:true})},[]);
+ return <>
+  <div className="review-head finish-head">
+   <button type="button" className="icon finish-close" aria-label={t('common.back')} disabled={busy} onClick={onFinish}>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4.5 4.5 19.5 19.5M19.5 4.5 4.5 19.5"/></svg>
+   </button>
+  </div>
+  <div className="finish">
+   <div className="finish-content">
+    <div className="finish-medallion" aria-hidden="true">
+     <div className="finish-symbol"><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg></div>
+    </div>
+    <h2 ref={heading} tabIndex={-1}>{t('review.finished')}</h2>
+    <p className="finish-summary">
+     <span className="finish-result">{t('review.result',{count:fa(count)})}</span>
+     {nextDue&&<span className="finish-next"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>{t('review.nextDue',{when:nextDue})}</span>}
+    </p>
+   </div>
+   <div className="finish-actions">
+    <button className="primary" disabled={busy} onClick={onFinish}>{t('review.backToday')}</button>
+    {count>0&&<button className="undo" disabled={busy} onClick={onUndo}>{t('review.undoLast')}</button>}
+   </div>
+  </div>
+ </>;
+}
+
 export default function App(){
  const [filter,setFilter]=useState(''),[managing,setManaging]=useState(false);
  const [record,setRecord]=useState<RecordData|null>(null),[engine,setEngine]=useState<LearningEngine|null>(null),[fatal,setFatal]=useState(''),[tab,setTab]=useState<'today'|'words'>('today'),[editor,setEditor]=useState<string|null|undefined>(undefined),[settings,setSettings]=useState(false),[settingsSaving,setSettingsSaving]=useState(false),[reviewOpen,setReviewOpen]=useState(false),[search,setSearch]=useState(''),[toast,setToast]=useState(''),[busy,setBusy]=useState(false),[clock,setClock]=useState(nowISO);
@@ -263,6 +293,7 @@ export default function App(){
  const [notificationInfo,setNotificationInfo]=useState<NotificationKind|null>(null);
  const recordRef=useRef<RecordData|null>(null),engineRef=useRef<LearningEngine|null>(null),lock=useRef(false),toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const settingsTrigger=useRef<HTMLButtonElement>(null);
+ const settingsSavingRef=useRef(false);
  const hadSettings=useRef(false);
  useEffect(()=>{if(hadSettings.current&&!settings)settingsTrigger.current?.focus({preventScroll:true});hadSettings.current=settings},[settings]);
  const notify=useCallback((s:string)=>{setToast(s);if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),3600)},[]);
@@ -271,7 +302,7 @@ export default function App(){
  }catch(e){if(mounted)setFatal(message(e))}})();return()=>{mounted=false}},[]);
  useEffect(()=>{const timer=setInterval(()=>setClock(nowISO()),20_000);const refresh=()=>setClock(nowISO());window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}},[]);
  useEffect(()=>{if(!Capacitor.isNativePlatform())return;let remove:undefined|(()=>void);let cancelled=false;
-  void NativeApp.addListener('backButton',()=>{if(busy||settingsSaving)return;if(ipaOpen)setIpaOpen(false);else if(listeningInfo)setListeningInfo(false);else if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(methodInfo!==null)setMethodInfo(null);else if(notificationInfo!==null)setNotificationInfo(null);else if(settings)setSettings(false);else if(reviewOpen){setReviewOpen(false);setTab('today')}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
+  void NativeApp.addListener('backButton',()=>{if(lock.current||busy||settingsSavingRef.current||settingsSaving)return;if(ipaOpen)setIpaOpen(false);else if(listeningInfo)setListeningInfo(false);else if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(methodInfo!==null)setMethodInfo(null);else if(notificationInfo!==null)setNotificationInfo(null);else if(settings)setSettings(false);else if(reviewOpen){setReviewOpen(false);setTab('today')}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
   return()=>{cancelled=true;remove?.()};
  },[editor,managing,settings,reviewOpen,tab,busy,settingsSaving,methodInfo,notificationInfo,listeningInfo,ipaOpen]);
  async function commit(change:(d:LocalData,e:LearningEngine)=>LocalData,backup=false):Promise<boolean>{
@@ -305,8 +336,11 @@ export default function App(){
  },[alerts,times,notify]);
  if(fatal)return <div className="app"><header><Brand/></header><main><h1>{t('storage.unavailable')}</h1><p role="alert" className="error">{fatal}</p><p>{t('storage.protected')}</p><button className="primary" onClick={()=>location.reload()}>{t('common.retry')}</button></main></div>;
  if(!record||!engine)return <div className="brand-splash" role="status" aria-label={t('storage.loading')}>
-  <img className="brand-light" src="/brand/launch-lockup-light.svg" alt={BRAND_NAME+' — '+BRAND_TAGLINE} width="720" height="236"/>
-  <img className="brand-dark" src="/brand/launch-lockup-dark.svg" alt={BRAND_NAME+' — '+BRAND_TAGLINE} width="720" height="236"/>
+  <div className="brand-splash-content">
+   <img className="brand-light" src="/brand/launch-lockup-light.svg" alt={BRAND_NAME+' — '+BRAND_TAGLINE} width="720" height="236"/>
+   <img className="brand-dark" src="/brand/launch-lockup-dark.svg" alt={BRAND_NAME+' — '+BRAND_TAGLINE} width="720" height="236"/>
+   <span className="brand-loader" aria-hidden="true"><span/><span/><span/></span>
+  </div>
  </div>;
  const data=record.data,session=data.session,q=stats?.q,snap=stats?.s,card=snap&&currentCard(snap,data),word=data.library.words.find(w=>w.id===card?.seed.wordId),prompt:Prompt|undefined=card&&word?getPrompt(word,card.seed):undefined;
  const grades=(['good','again','easy','hard'] as GradeName[]).filter(name=>engine.liveGrades.includes(name));
@@ -349,12 +383,8 @@ export default function App(){
  </nav>
  </div>
  {reviewOpen&&hasSession&&<section className="review" aria-label={t('review.label')}>
- {session!.finished||!card||!prompt?<>
-  <div className="review-head finish-head"><button className="icon" aria-label={t('common.back')} onClick={()=>void finish()}>×</button></div>
-  <div className="finish"><div className="check" aria-hidden="true">✓</div><h2>{t('review.finished')}</h2>
-   <p>{t('review.result',{count:fa(session!.reviewIds.length)})}{q?.nextDueAt&&<><br/>{t('review.nextDue',{when:relative(q.nextDueAt,clock)})}</>}</p>
-   <button className="primary" disabled={busy} onClick={()=>void finish()}>{t('review.backToday')}</button>{session!.reviewIds.length>0&&<button className="undo" disabled={busy} onClick={()=>void doUndo()}>{t('review.undoLast')}</button>}
-  </div></>:
+ {session!.finished||!card||!prompt?
+ <ReviewCompletion count={session!.reviewIds.length} nextDue={q?.nextDueAt?relative(q.nextDueAt,clock):null} busy={busy} onFinish={()=>void finish()} onUndo={()=>void doUndo()}/>:
  <>
  <div className="review-head"><button className="icon" aria-label={t('review.pause')} onClick={pause}>Ⅱ</button><div className="review-heading"><b>{t('review.title')}</b><br/><small>{fa(session!.reviewIds.length+1)} · {modeName[card.seed.kind]}</small></div>{session!.reviewIds.length>0&&<button className="undo" disabled={busy} onClick={()=>void doUndo()}>{t('review.undo')}</button>}</div>
  <div className="track" role="progressbar" aria-label={t('review.progress')} aria-valuenow={Math.min(99,Math.round(session!.reviewIds.length/Math.max(1,session!.initialCount)*100))} aria-valuemin={0} aria-valuemax={100}><i style={{width:Math.min(99,session!.reviewIds.length/Math.max(1,session!.initialCount)*100)+'%'}}/></div>
@@ -374,14 +404,11 @@ export default function App(){
    return saved.library.membership[w.id]===category?saved:moveWords(saved,[w.id],category);
   })){setEditor(undefined);notify(t('editor.saved'))}else throw new LocalizedError('editor.saveFailed')} } onDelete={async id=>{if(await commit(d=>deleteWord(d,id))){setEditor(undefined);notify(t('editor.deleted'))}}}/>}
  {editor!==undefined&&listeningInfo&&<ListeningInfo onClose={()=>setListeningInfo(false)}/>}
- {settings&&<SettingsPage onMethodInfo={setMethodInfo} onNotificationInfo={setNotificationInfo} onSavingChange={setSettingsSaving} key={record.revision} data={data} busy={busy} onClose={()=>setSettings(false)} onSave={async(prefs,limit,method,theme)=>{
-  const appearanceOnly=method===data.library.engine.schedulerId&&limit===data.library.engine.policy.newCardsPerDay&&
-   JSON.stringify(prefs)===JSON.stringify(data.library.settings);
-  if(appearanceOnly){saveTheme(theme);setSettings(false);notify(t('settings.saved'));return}
-  if(await commit(d=>{
+ {settings&&<SettingsPage onMethodInfo={setMethodInfo} onNotificationInfo={setNotificationInfo} onSavingChange={saving=>{settingsSavingRef.current=saving;setSettingsSaving(saving)}} data={data} busy={busy} onClose={()=>setSettings(false)} onSave={async(prefs,limit,method)=>{
+  if(!await commit(d=>{
    if(d!==data)throw new LocalizedError('settings.changed');
    return applyPreferences(d,prefs,limit,method);
-  })){saveTheme(theme);setSettings(false);notify(t('settings.saved'))}else throw new LocalizedError('settings.saveFailed');
+  }))throw new LocalizedError('settings.saveFailed');
  }}/>}
  {settings&&methodInfo!==null&&<MethodInfo method={methodInfo} onClose={()=>setMethodInfo(null)}/>}
  {settings&&notificationInfo!==null&&<NotificationInfo kind={notificationInfo} onClose={()=>setNotificationInfo(null)}/>}

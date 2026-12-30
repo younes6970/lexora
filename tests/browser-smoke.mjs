@@ -111,7 +111,7 @@ try{
   const click=name=>p.getByRole('button',{name,exact:true}).click();
   await p.goto(url);await click('تنظیمات');
   await p.getByRole('radio',{name:'تاریک',exact:true}).check();
-  await click('ذخیره تنظیمات');await p.locator('.settings-page').waitFor({state:'hidden'});
+  await click('بازگشت');await p.locator('.settings-page').waitFor({state:'hidden'});
   await click('اولین واژه‌ات را اضافه کن');
   await p.locator('#term').fill('Window');await p.locator('#meaning').fill('پنجره');
   await p.getByText('جزئیات اختیاری',{exact:true}).click();
@@ -193,8 +193,8 @@ try{
   await click('ذخیره واژه');await p.getByRole('alert').filter({hasText:'برای تمرین جای خالی، جمله و پاسخ هر دو ضروری هستند.'}).waitFor();
   await p.locator('#clozeAnswers').fill('window');
   await click('ذخیره واژه');
-  await click('تنظیمات');await p.locator('input[name=daily-limit][value="5"]').check();await p.locator('input[value="sm2:1"]').check();
-  p.once('dialog',d=>d.accept());await click('ذخیره تنظیمات');
+  await click('تنظیمات');await p.locator('input[name=daily-limit][value="5"]').check();p.once('dialog',d=>d.accept());await p.locator('input[value="sm2:1"]').check();
+  await click('بازگشت');
   await click('شروع مرور');await click('نمایش پاسخ');
   assert.equal(await p.locator('.ipa-review').innerText(),'/wɪndoʊ/');
   await p.locator('[data-grade=good]').click();
@@ -211,7 +211,7 @@ try{
   assert.equal(await p.locator('main [role=progressbar]').count(),0);
   assert.ok(await p.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).direction==='rtl'));
   // Introduce each secondary card after its actual scheduler gates, using a fixed test clock.
-  await click('تنظیمات');await p.locator('input[name=daily-limit][value="10"]').check();await click('ذخیره تنظیمات');await p.locator('.settings-page').waitFor({state:'hidden'});
+  await click('تنظیمات');await p.locator('input[name=daily-limit][value="10"]').check();await click('بازگشت');await p.locator('.settings-page').waitFor({state:'hidden'});
   const base=await p.evaluate(()=>Date.now());
   for(const [minutes,mode] of [[61,'فارسی به انگلیسی'],[82,'شنیداری'],[103,'جمله']]){
    await p.clock.setFixedTime(new Date(base+minutes*60_000));await p.reload();

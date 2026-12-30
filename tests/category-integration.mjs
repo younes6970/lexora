@@ -18,9 +18,9 @@ const click=(name,page=p)=>page.getByRole('button',{name,exact:true}).click();
 const close=async()=>{if(await p.locator('.settings-page').isVisible()){await click('بازگشت')}else await p.keyboard.press('Escape')};
 async function select(id){
  await click('تنظیمات');
- await p.locator('input[value="'+id+'"]').check();
  p.once('dialog',d=>d.accept());
- await click('ذخیره تنظیمات');
+ await p.locator('input[value="'+id+'"]').check();
+ await click('بازگشت');
  await p.locator('.settings-page').waitFor({state:'hidden'});
 }
 const at='2026-12-28T10:12:00.000Z';
@@ -85,10 +85,9 @@ try{
  await click('تنظیمات',stale);
  await click('تنظیمات');
  await p.locator('input[name=daily-limit][value="75"]').check();
- await click('ذخیره تنظیمات');
+ await click('بازگشت');
  await p.locator('.settings-page').waitFor({state:'hidden'});
- await stale.locator('input[name=daily-limit][value="30"]').check();
- await click('ذخیره تنظیمات',stale);
+ await stale.locator('input[name=daily-limit][value="30"]').click();
  await stale.getByText(/داده‌ها در پنجره دیگری/).waitFor();
  await p.reload();
  assert.equal((await snapshot(p)).data.library.engine.policy.newCardsPerDay,75);

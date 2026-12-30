@@ -30,7 +30,7 @@ try{
  await appearance('light');
  await page.getByRole('button',{name:'تنظیمات',exact:true}).click();
  await page.getByRole('radio',{name:'تاریک',exact:true}).check();
- await page.getByRole('button',{name:'ذخیره تنظیمات',exact:true}).click();
+ await page.getByRole('button',{name:'بازگشت',exact:true}).click();
  await page.locator('.settings-page').waitFor({state:'hidden'});
  await appearance('dark');await page.reload();
  await page.getByRole('button',{name:'تنظیمات',exact:true}).waitFor();
