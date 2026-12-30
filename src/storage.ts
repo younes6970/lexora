@@ -18,11 +18,13 @@ export async function saveLocal(expectedRevision:number,data:LocalData,backupCur
   let result:RecordData|undefined,problem:unknown;
   req.onsuccess=()=>{const current=req.result as RecordData|undefined;
    if((current?.revision??0)!==expectedRevision){problem=new LocalConflict();tx.abort();return}
-   result={revision:expectedRevision+1,data:structuredClone(data)};
-   if(backupCurrent&&current)store.put(current,BACKUP);
-   store.put(result,ACTIVE);
+   try{
+    result={revision:expectedRevision+1,data:structuredClone(data)};
+    if(backupCurrent&&current)store.put(current,BACKUP);
+    store.put(result,ACTIVE);
+   }catch(error){problem=error;tx.abort()}
   };
-  tx.oncomplete=()=>resolve(result!);tx.onabort=()=>reject(problem??tx.error??new Error('Storage write aborted'));tx.onerror=()=>reject(tx.error??new Error('Storage write failed'));
+  tx.oncomplete=()=>resolve(result!);tx.onabort=()=>reject(problem??tx.error??new Error('Storage write aborted'));tx.onerror=event=>{problem??=(event.target as IDBRequest).error??tx.error};
  });
 }
 

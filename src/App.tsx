@@ -11,7 +11,7 @@ import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent} from 'reac
 import {Capacitor,registerPlugin} from '@capacitor/core';
 import {version as packageVersion} from '../package.json';
 import {App as NativeApp} from '@capacitor/app';
-import {type SchedulerId,getPrompt,type LearningEngine,type GradeName,type Prompt} from './lexora-learning-engine.ts';
+import {type SchedulerId,getPrompt,validateWord,type LearningEngine,type GradeName,type Prompt} from './lexora-learning-engine.ts';
 import {type LocalData,type Word,type Settings,nowISO,uid,newLocal,validateLocal,localCount,currentCard,startSession,reveal,grade,undo,endSession,saveWord,deleteWord,testedContentChanged,seedSamples,applyPreferences,prepareEngine} from './domain.ts';
 import {loadLocal,saveLocal,LocalConflict,type RecordData} from './storage.ts';
 import {prepareAlerts,watchAlerts} from './alerts.ts';
@@ -59,13 +59,21 @@ function WordEditor({ipaOpen,setIpaOpen,onListeningInfo,categories,initialCatego
    try{await onSave(word,false,category)}catch(e){setError(message(e))}
    return;
   }
-  const w:Word={id:word?.id??uid(),english:english.trim(),persian:persian.trim(),
-    ...(example.trim()?{example:example.trim()}:{}),...(exampleTranslation.trim()?{exampleTranslation:exampleTranslation.trim()}:{}),...(ipa.trim()?{ipa:ipa.trim()}:{}),
-    ...(listening?{audioRef:'tts://en-US'}:{}),...(cloze.trim()?{cloze:{sentence:cloze.trim(),answers:alternatives(clozeAnswers)}}:{}),
-    ...(enAliases.trim()?{englishAlternatives:alternatives(enAliases)}:{}),...(faAliases.trim()?{persianAlternatives:alternatives(faAliases)}:{})};
-  if((!!cloze.trim())!==(!!clozeAnswers.trim())){setError(t('editor.clozeRequired'));return}
-  let reset=false;if(word&&testedContentChanged(word,w)){reset=window.confirm(t('editor.confirmReset'));if(!reset)return}
-  try{await onSave(w,reset,category)}catch(e){setError(message(e))}
+  try{
+   const en=alternatives(enAliases),fa=alternatives(faAliases),answers=alternatives(clozeAnswers);
+   if((!!cloze.trim())!==(!!clozeAnswers.trim())){setError(t('editor.clozeRequired'));return}
+   if(cloze.trim()&&!answers.length){setError(t('editor.clozeAnswerRequired'));return}
+   if(en.length>50){setError(t('editor.englishAliasesLimit'));return}
+   if(fa.length>50){setError(t('editor.persianAliasesLimit'));return}
+   if(answers.length>50){setError(t('editor.clozeAnswersLimit'));return}
+   const w:Word={id:word?.id??uid(),english:english.trim(),persian:persian.trim(),
+     ...(example.trim()?{example:example.trim()}:{}),...(exampleTranslation.trim()?{exampleTranslation:exampleTranslation.trim()}:{}),...(ipa.trim()?{ipa:ipa.trim()}:{}),
+     ...(listening?{audioRef:'tts://en-US'}:{}),...(cloze.trim()?{cloze:{sentence:cloze.trim(),answers}}:{}),
+     ...(en.length?{englishAlternatives:en}:{}),...(fa.length?{persianAlternatives:fa}:{})};
+   validateWord(w);
+   let reset=false;if(word&&testedContentChanged(word,w)){reset=window.confirm(t('editor.confirmReset'));if(!reset)return}
+   await onSave(w,reset,category);
+  }catch(e){setError(message(e,'editor.saveFailed'))}
  }
  return <><Sheet title={word?t('editor.edit'):t('common.newWord')} onClose={onClose} busy={busy} footer={<>
  <button form="word-form" type="submit" className="primary" disabled={busy||!english.trim()||!persian.trim()}>{t('editor.save')}</button>
@@ -96,7 +104,8 @@ function WordEditor({ipaOpen,setIpaOpen,onListeningInfo,categories,initialCatego
   <p id="editor-listening-purpose">{t('editor.listeningPurpose')}</p>
   <p id="editor-listening-hint" className="thin">{t('editor.listeningHint')}</p>
  </div>
- <label htmlFor="cloze">{t('editor.cloze')}</label><input id="cloze" lang="en" dir="ltr" placeholder={t('editor.clozePlaceholder')} value={cloze} onChange={e=>setCloze(e.target.value)} maxLength={300}/>
+ <label htmlFor="cloze">{t('editor.cloze')}</label><input id="cloze" aria-describedby="cloze-hint" lang="en" dir="ltr" placeholder={t('editor.clozePlaceholder')} value={cloze} onChange={e=>setCloze(e.target.value)} maxLength={300}/>
+ <p id="cloze-hint" className="thin">{t('editor.clozeHint')}</p>
  <label htmlFor="clozeAnswers">{t('editor.clozeAnswer')}</label><input id="clozeAnswers" lang="en" dir="ltr" placeholder={t('editor.clozeAnswerPlaceholder')} value={clozeAnswers} onChange={e=>setClozeAnswers(e.target.value)} maxLength={300}/>
  </details>
  {error&&<p role="alert" className="error">{error}</p>}
@@ -305,20 +314,31 @@ export default function App(){
   void NativeApp.addListener('backButton',()=>{if(lock.current||busy||settingsSavingRef.current||settingsSaving)return;if(ipaOpen)setIpaOpen(false);else if(listeningInfo)setListeningInfo(false);else if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(methodInfo!==null)setMethodInfo(null);else if(notificationInfo!==null)setNotificationInfo(null);else if(settings)setSettings(false);else if(reviewOpen){setReviewOpen(false);setTab('today')}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
   return()=>{cancelled=true;remove?.()};
  },[editor,managing,settings,reviewOpen,tab,busy,settingsSaving,methodInfo,notificationInfo,listeningInfo,ipaOpen]);
- async function commit(change:(d:LocalData,e:LearningEngine)=>LocalData,backup=false):Promise<boolean>{
-  if(lock.current||!recordRef.current||!engineRef.current)return false;
+ async function commit(change:(d:LocalData,e:LearningEngine)=>LocalData,backup=false,inlineError=false):Promise<boolean>{
+  if(lock.current||!recordRef.current||!engineRef.current){
+   if(inlineError)throw new LocalizedError('editor.saveBusy');
+   return false;
+  }
   lock.current=true;setBusy(true);
+  let stage:'editor.saveFailed'|'editor.engineFailed'|'editor.storageFailed'='editor.saveFailed';
   try{
    const current=recordRef.current,oldEngine=engineRef.current;
    const next=change(current.data,oldEngine);
    if(next===current.data)return true;
+   stage='editor.engineFailed';
    const eng=await prepareEngine(next,oldEngine);
+   stage='editor.storageFailed';
    const saved=await saveLocal(current.revision,next,backup);
    // IndexedDB has committed a structured clone. Retain the immutable in-memory
    // journal references so session-only edits do not replay history again.
    const committed={revision:saved.revision,data:next};
    recordRef.current=committed;engineRef.current=eng;setRecord(committed);setEngine(eng);setClock(nowISO());return true;
   }catch(e){
+   if(inlineError){
+    // Leave the editor and draft intact. The revision check prevents overwriting newer data.
+    if(e instanceof LocalConflict)throw new LocalizedError('editor.saveConflict');
+    throw new LocalizedError('editor.detailError',{detail:message(e,stage)});
+   }
    if(e instanceof LocalConflict){setFatal(t('storage.conflict'))}
    notify(t('storage.saveFailed',{error:message(e)}));return false;
   }finally{lock.current=false;setBusy(false)}
@@ -402,7 +422,7 @@ export default function App(){
  {editor!==undefined&&<WordEditor ipaOpen={ipaOpen} setIpaOpen={setIpaOpen} onListeningInfo={()=>setListeningInfo(true)} categories={data.library.categories} initialCategory={selectedWord?data.library.membership[selectedWord.id]!:(tab==='words'&&activeFilter||FALLBACK_ID)} key={editor??'new'} word={selectedWord} busy={busy} onClose={()=>setEditor(undefined)} onSave={async(w,reset,category)=>{if(await commit(d=>{
    const saved=w===selectedWord?d:saveWord(d,w,nowISO(),reset);
    return saved.library.membership[w.id]===category?saved:moveWords(saved,[w.id],category);
-  })){setEditor(undefined);notify(t('editor.saved'))}else throw new LocalizedError('editor.saveFailed')} } onDelete={async id=>{if(await commit(d=>deleteWord(d,id))){setEditor(undefined);notify(t('editor.deleted'))}}}/>}
+  },false,true)){setEditor(undefined);notify(t('editor.saved'))}} } onDelete={async id=>{if(await commit(d=>deleteWord(d,id))){setEditor(undefined);notify(t('editor.deleted'))}}}/>}
  {editor!==undefined&&listeningInfo&&<ListeningInfo onClose={()=>setListeningInfo(false)}/>}
  {settings&&<SettingsPage onMethodInfo={setMethodInfo} onNotificationInfo={setNotificationInfo} onSavingChange={saving=>{settingsSavingRef.current=saving;setSettingsSaving(saving)}} data={data} busy={busy} onClose={()=>setSettings(false)} onSave={async(prefs,limit,method)=>{
   if(!await commit(d=>{

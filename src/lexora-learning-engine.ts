@@ -136,7 +136,7 @@ function canonicalPolicy(input: Partial<LearningPolicy>): Readonly<LearningPolic
   new Intl.DateTimeFormat('en-CA', { timeZone: p.timezone }).format(new Date(0));
   return Object.freeze(p);
 }
-function validateWord(word: Word): void {
+export function validateWord(word: Word): void {
   id(word.id, 'word.id');
   requiredText(word.english, 'English'); requiredText(word.persian, 'Persian');
   for (const [label, opts] of [['English aliases', word.englishAlternatives], ['Persian aliases', word.persianAlternatives]] as const) {

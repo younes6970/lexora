@@ -27,3 +27,13 @@ test('static Persian platform defaults match the catalog',()=>{
  assert.equal(manifest.lang,uiLocale.language);
  assert.equal(manifest.dir,uiLocale.direction);
 });
+
+test('word and storage failures have safe, actionable Persian diagnostics',()=>{
+ assert.equal(uiMessage(new RangeError('Use exactly one ___ blank in the cloze sentence')),t('editor.clozeBlank'));
+ assert.equal(uiMessage(new RangeError('Cloze needs one blank and at least one curated answer')),t('editor.clozeAnswerRequired'));
+ assert.equal(uiMessage(new RangeError('Queue time predates journal')),t('errors.clock'));
+ for(const [name,key] of [['QuotaExceededError','storage.full'],['SecurityError','storage.denied'],['AbortError','storage.interrupted'],['DataCloneError','storage.invalidData'],['InvalidStateError','storage.closed']] as const){
+  assert.equal(uiMessage(new DOMException('private data',name)),t(key));
+ }
+ assert.equal(uiMessage(new Error('private data'),'editor.storageFailed'),t('editor.storageFailed'));
+});
