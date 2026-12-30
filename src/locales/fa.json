@@ -254,6 +254,7 @@
     "vocab.move": "انتقال ({count})",
     "vocab.searchLabel": "جستجوی واژه",
     "vocab.searchPlaceholder": "جست‌وجو",
-    "vocab.select": "انتخاب"
+    "vocab.select": "انتقال واژه‌ها",
+    "vocab.moved": "{count} واژه منتقل شد."
   }
 }

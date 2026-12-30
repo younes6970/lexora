@@ -11,9 +11,10 @@ type Props={data:LocalData;save:Save;busy:boolean};
 const fa=formatNumber;
 const categoryName=(category:Category)=>category.id===FALLBACK_ID?t('categories.uncategorized'):category.name;
 
-export function CategorySelect({categories,value,onChange,label}:{categories:readonly Category[];value:string;onChange:(id:string)=>void;label:string}){
+export function CategorySelect({categories,value,onChange,label,placeholder,disabled=false}:{categories:readonly Category[];value:string;onChange:(id:string)=>void;label:string;placeholder?:string;disabled?:boolean}){
  return <span className="category-picker">
-  <select className="category-select" aria-label={label} value={value} onChange={e=>onChange(e.target.value)}>
+  <select className="category-select" aria-label={label} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)}>
+   {placeholder&&<option value="" disabled>{placeholder}</option>}
    {categories.map(c=><option key={c.id} value={c.id}>{categoryName(c)}</option>)}
   </select>
   <span className="category-chevron" aria-hidden="true"/>
@@ -87,15 +88,17 @@ export function CategoryManager({data,save,busy,onClose}:Props&{onClose:()=>void
  </section>;
 }
 
-export function Vocabulary({data,save,busy,filter,onFilter,search,setSearch,onManage,onEdit}:Props&{
- search:string;setSearch:(value:string)=>void;filter:string;onFilter:(id:string)=>void;onManage:()=>void;onEdit:(id:string)=>void;
+export function Vocabulary({data,save,busy,filter,onFilter,search,setSearch,onManage,onEdit,notify}:Props&{
+ search:string;setSearch:(value:string)=>void;filter:string;onFilter:(id:string)=>void;onManage:()=>void;onEdit:(id:string)=>void;notify:(message:string)=>void;
 }){
  const {words,categories,membership}=data.library;
  const [chosen,setChosen]=useState<string[]|null>(null);
- const [target,setTarget]=useState(FALLBACK_ID);
+ const [target,setTarget]=useState('');
  const selected=new Set(chosen);
  const names=new Map(categories.map(c=>[c.id,categoryName(c)]));
  const scoped=words.filter(w=>!filter||membership[w.id]===filter);
+ const destinations=categories.filter(c=>c.id!==filter);
+ const moving=(chosen??[]).filter(id=>Object.hasOwn(membership,id)&&membership[id]!==target);
  const en=normalizeAnswer(search,'en'),faSearch=normalizeAnswer(search,'fa');
  const filtered=scoped.filter(w=>!search.trim()||normalizeAnswer(w.english,'en').includes(en)||normalizeAnswer(w.persian,'fa').includes(faSearch));
  return <>
@@ -111,22 +114,22 @@ export function Vocabulary({data,save,busy,filter,onFilter,search,setSearch,onMa
    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
    <input aria-label={t('vocab.searchLabel')} id="search" type="search" className="search" placeholder={t('vocab.searchPlaceholder')} value={search} onChange={e=>setSearch(e.target.value)} autoComplete="off"/>
    </div>
-   {categories.length>1&&<button className="tool" onClick={()=>{setChosen(chosen?null:[]);setTarget(categories.find(c=>c.id!==filter)?.id??FALLBACK_ID)}}>{chosen?t('common.cancel'):t('vocab.select')}</button>}
+   {categories.length>1&&<button className="tool" disabled={busy||(!chosen&&!scoped.length)} aria-pressed={chosen!==null} onClick={()=>{setChosen(chosen?null:[]);setTarget('')}}>{chosen?t('common.cancel'):t('vocab.select')}</button>}
   </div>
   <div className="category-filters" role="group" aria-label={t('categories.filter')}>
    {[{id:'',name:t('categories.all')},...categories].map(c=><button key={c.id} aria-pressed={filter===c.id} onClick={()=>{onFilter(c.id);setChosen(null)}}>{categoryName(c)}</button>)}
   </div>
   {chosen&&<div className="vocab-search">
-   <CategorySelect categories={categories} label={t('categories.destination')} value={target} onChange={setTarget}/>
-   <button className="tool" disabled={!chosen.length||busy} onClick={async()=>{
-    if(await save(d=>moveWords(d,chosen,target)))setChosen(null);
-   }}>{t('vocab.move',{count:fa(chosen.length)})}</button>
+   <CategorySelect categories={destinations} label={t('categories.destination')} placeholder={t('categories.destination')} value={target} onChange={setTarget} disabled={busy}/>
+   <button className="tool" disabled={!target||!moving.length||busy} onClick={async()=>{
+    if(await save(d=>moveWords(d,moving,target))){setChosen(null);notify(t('vocab.moved',{count:fa(moving.length)}))}
+   }}>{t('vocab.move',{count:fa(moving.length)})}</button>
   </div>}
   <p className="sub vocab-count">{t('vocab.count.words',{count:fa(scoped.length)})}</p>
   <div className="word-list">
   {filtered.map(w=>{
    const checked=selected.has(w.id);
-   return <button className="word-row" key={w.id} aria-pressed={chosen?checked:undefined} onClick={()=>chosen?
+   return <button className="word-row" key={w.id} aria-pressed={chosen?checked:undefined} disabled={busy} onClick={()=>chosen?
     setChosen(checked?chosen.filter(id=>id!==w.id):[...chosen,w.id]):onEdit(w.id)}>
     {chosen&&<span className="initial" aria-hidden="true">{checked?'✓':''}</span>}
     <span className="word-body"><b lang="en" dir="ltr">{w.english}</b><small lang="fa" dir="rtl">{w.persian}</small>

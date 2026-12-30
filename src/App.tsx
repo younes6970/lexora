@@ -316,7 +316,7 @@ export default function App(){
  {!data.library.words.length&&<button className="quiet sample-button" disabled={busy} onClick={()=>{void(async()=>{if(await commit(d=>seedSamples(d)))notify(t('today.samplesAdded'))})()}}>{t('today.startSamples')}</button>}
  </>:<>
  <Vocabulary data={data} busy={busy} save={commit} filter={activeFilter} onFilter={setFilter}
-  search={search} setSearch={setSearch} onManage={()=>setManaging(true)} onEdit={setEditor}/>
+  search={search} setSearch={setSearch} onManage={()=>setManaging(true)} onEdit={setEditor} notify={notify}/>
  </>}</main>
  <nav aria-label={t('nav.label')}>
   <button className="tab" aria-label={t('nav.today')} aria-current={tab==='today'?'page':'false'} onClick={()=>setTab('today')}><Icon name="home"/></button>
