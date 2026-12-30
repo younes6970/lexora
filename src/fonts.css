@@ -1,0 +1,32 @@
+/* Unmodified upstream WOFF2 files; a local, hashed Vite asset for every face. */
+@font-face {
+ font-family: Vazirmatn;
+ src: url('./assets/fonts/Vazirmatn-NL.woff2') format('woff2');
+ font-weight: 100 900;
+ font-style: normal;
+ font-display: swap;
+}
+@font-face {
+ font-family: Andika;
+ src: url('./assets/fonts/Andika-Regular.woff2') format('woff2');
+ font-weight: 400;
+ font-style: normal;
+ font-display: swap;
+}
+@font-face {
+ font-family: Andika;
+ src: url('./assets/fonts/Andika-Bold.woff2') format('woff2');
+ font-weight: 700;
+ font-style: normal;
+ font-display: swap;
+}
+:root {
+ --font-ui: Vazirmatn, Andika, Tahoma, sans-serif;
+ --font-english: Andika, Vazirmatn, Arial, sans-serif;
+ --font-ipa: var(--font-english);
+}
+/* Language and direction are separate: only explicitly English content uses
+   the English-first stack. Mixed user text still has the Persian fallback. */
+:lang(en), input[dir="ltr"], textarea[dir="ltr"] {
+ font-family: var(--font-english);
+}

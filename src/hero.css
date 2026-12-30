@@ -53,7 +53,7 @@
   place-items: center;
   background: var(--color-art-face);
   color: var(--color-art-text);
-  font: bold 36px Arial, sans-serif;
+  font: bold 36px var(--font-english);
   font-size: 44cqw;
   letter-spacing: -.06em;
 }

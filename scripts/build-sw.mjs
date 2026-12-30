@@ -23,7 +23,9 @@ self.addEventListener('fetch',event=>{
  const path=request.mode==='navigate'?'/index.html':url.pathname;
  if(URLS.includes(path)){
   event.respondWith(caches.match(path,{cacheName:CACHE}).then(hit=>hit||fetch(request)));
- }else if(path.startsWith('/assets/')){
+ }else if(path.startsWith('/assets/')||['/fonts/noto-arabic-regular.woff','/fonts/noto-arabic-bold.woff'].includes(path)){
+  // An older open document may still use the former public font URLs during
+  // activation. Only serve those specific legacy files from the retained cache.
   event.respondWith((async()=>{
    for(const key of await caches.keys()){
     if(key===CACHE||!/^lexora-[a-f0-9]{16}$/.test(key))continue;

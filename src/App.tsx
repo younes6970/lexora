@@ -72,11 +72,11 @@ function WordEditor({ipaOpen,setIpaOpen,onListeningInfo,categories,initialCatego
  {word&&<button type="button" className="quiet danger" disabled={busy} onClick={()=>{if(window.confirm(t('editor.confirmDelete',{word:word.english})))void onDelete(word.id)}}>{t('editor.delete')}</button>}
  </>}>
  <form id="word-form" onSubmit={submit} onChange={e=>{if(!(e.target instanceof HTMLSelectElement))contentEdited.current=true}}>
- <label htmlFor="term">{t('editor.term')}</label><input id="term" placeholder={t('editor.termPlaceholder')} value={english} onChange={e=>setEnglish(e.target.value)} dir="ltr" required autoComplete="off" maxLength={120}/>
+ <label htmlFor="term">{t('editor.term')}</label><input id="term" lang="en" placeholder={t('editor.termPlaceholder')} value={english} onChange={e=>setEnglish(e.target.value)} dir="ltr" required autoComplete="off" maxLength={120}/>
  <label htmlFor="meaning">{t('editor.meaning')}</label><input id="meaning" lang="fa" dir="rtl" placeholder={t('editor.meaningPlaceholder')} value={persian} onChange={e=>setPersian(e.target.value)} required autoComplete="off" maxLength={160}/>
  {categories.length>1&&<label>{t('editor.category')}<CategorySelect categories={categories} label={t('editor.category')} value={category} onChange={setCategory}/></label>}
  <details><summary>{t('editor.details')}</summary>
- <label htmlFor="example">{t('editor.example')}</label><input id="example" dir="ltr" placeholder={t('editor.examplePlaceholder')} value={example} onChange={e=>setExample(e.target.value)} maxLength={300}/>
+ <label htmlFor="example">{t('editor.example')}</label><input id="example" lang="en" dir="ltr" placeholder={t('editor.examplePlaceholder')} value={example} onChange={e=>setExample(e.target.value)} maxLength={300}/>
  <label htmlFor="translation">{t('editor.translation')}</label><input id="translation" lang="fa" dir="rtl" value={exampleTranslation} onChange={e=>setExampleTranslation(e.target.value)} maxLength={300}/>
  <label htmlFor="ipa">{t('editor.ipa')}</label>
  <div className="ipa-entry">
@@ -85,7 +85,7 @@ function WordEditor({ipaOpen,setIpaOpen,onListeningInfo,categories,initialCatego
   <button type="button" className="tool" aria-haspopup="dialog" disabled={busy}
    onClick={e=>{e.currentTarget.focus({preventScroll:true});setIpaOpen(true)}}>{t('ipa.open')}</button>
  </div>
- <label htmlFor="enAliases">{t('editor.englishAlternatives')}</label><input id="enAliases" aria-describedby="editor-alternatives-hint" dir="ltr" value={enAliases} onChange={e=>setEnAliases(e.target.value)} maxLength={350}/>
+ <label htmlFor="enAliases">{t('editor.englishAlternatives')}</label><input id="enAliases" lang="en" aria-describedby="editor-alternatives-hint" dir="ltr" value={enAliases} onChange={e=>setEnAliases(e.target.value)} maxLength={350}/>
  <label htmlFor="faAliases">{t('editor.persianAlternatives')}</label><input id="faAliases" aria-describedby="editor-alternatives-hint" lang="fa" dir="rtl" value={faAliases} onChange={e=>setFaAliases(e.target.value)} maxLength={350}/>
  <p id="editor-alternatives-hint" className="thin">{t('editor.alternativesHint')}</p>
  <div className="listening-option">
@@ -96,8 +96,8 @@ function WordEditor({ipaOpen,setIpaOpen,onListeningInfo,categories,initialCatego
   <p id="editor-listening-purpose">{t('editor.listeningPurpose')}</p>
   <p id="editor-listening-hint" className="thin">{t('editor.listeningHint')}</p>
  </div>
- <label htmlFor="cloze">{t('editor.cloze')}</label><input id="cloze" dir="ltr" placeholder={t('editor.clozePlaceholder')} value={cloze} onChange={e=>setCloze(e.target.value)} maxLength={300}/>
- <label htmlFor="clozeAnswers">{t('editor.clozeAnswer')}</label><input id="clozeAnswers" dir="ltr" placeholder={t('editor.clozeAnswerPlaceholder')} value={clozeAnswers} onChange={e=>setClozeAnswers(e.target.value)} maxLength={300}/>
+ <label htmlFor="cloze">{t('editor.cloze')}</label><input id="cloze" lang="en" dir="ltr" placeholder={t('editor.clozePlaceholder')} value={cloze} onChange={e=>setCloze(e.target.value)} maxLength={300}/>
+ <label htmlFor="clozeAnswers">{t('editor.clozeAnswer')}</label><input id="clozeAnswers" lang="en" dir="ltr" placeholder={t('editor.clozeAnswerPlaceholder')} value={clozeAnswers} onChange={e=>setClozeAnswers(e.target.value)} maxLength={300}/>
  </details>
  {error&&<p role="alert" className="error">{error}</p>}
  </form></Sheet>

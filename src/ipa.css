@@ -2,7 +2,7 @@
 .ipa-entry #ipa { flex:1 1 124px }
 .ipa-entry .tool { font-size:12px; padding-inline:10px }
 .ipa-entry #ipa,.ipa-pad input[dir],.ipa-grid button,.ipa-tools button,.ipa-related-keys button,.ipa-review {
- font-family:"Charis SIL","Doulos SIL","DejaVu Sans","Lucida Grande",Arial,sans-serif;
+ font-family:var(--font-ipa);
  font-weight:400; letter-spacing:normal;
 }
 .ipa-entry #ipa,.ipa-review {font-size:18px}
@@ -21,7 +21,7 @@ dialog.bottom-sheet:has(.ipa-pad) {
 .ipa-confirm svg,.ipa-pad svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .ipa-pad {display:flex;flex-direction:column;gap:8px;min-height:0;flex:1;min-width:0}
 .ipa-preview {display:flex;flex-direction:column;gap:6px;flex:none}
-.ipa-word {text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 19px/26px Arial,sans-serif}
+.ipa-word {text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 19px/26px var(--font-english)}
 .ipa-display {background:var(--ipa-preview);border:1px solid var(--ipa-edge);border-radius:16px;min-width:0}
 .ipa-display:focus-within {border-color:var(--ipa-accent);box-shadow:0 0 0 2px var(--color-focus-ring)}
 .ipa-pad .ipa-display input[dir][inputmode] {font-size:28px;caret-color:var(--ipa-accent);height:58px;padding:4px 10px;text-align:center;border:0;background:transparent;box-shadow:none;color:var(--ipa-text)}
@@ -43,14 +43,14 @@ dialog.bottom-sheet:has(.ipa-pad) {
 .ipa-grid button,.ipa-tools button,.ipa-related-keys button {font-size:23px;line-height:1.25;background:var(--ipa-key);border:1px solid var(--ipa-edge);box-shadow:0 2px 0 var(--ipa-key-shadow)}
 .ipa-grid button {display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:56px;touch-action:pan-y}
 .ipa-grid button[data-related]::after,.ipa-tools button[data-related]::after {content:"";position:absolute;top:5px;right:5px;width:4px;height:4px;border-radius:50%;background:var(--ipa-accent);opacity:.65}
-.ipa-grid small {font:11px/15px Arial,sans-serif;color:var(--ipa-muted);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ipa-grid small {font:11px/15px var(--font-english);color:var(--ipa-muted);max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .ipa-tools {display:flex;align-items:center;gap:5px;flex:none;padding-bottom:2px}
 .ipa-tools button {flex:1;color:var(--ipa-accent);background:var(--ipa-preview)}
-.ipa-tools button:last-child {display:flex;justify-content:center;gap:6px;font:600 12px Lexeno,Tahoma,sans-serif;flex:2}
+.ipa-tools button:last-child {display:flex;justify-content:center;gap:6px;font:600 12px var(--font-ui);flex:2}
 .ipa-tools button:last-child svg {width:18px;height:18px}
 .ipa-related {flex:none;min-width:0;background:var(--ipa-preview);border-radius:12px;padding:4px 6px 6px;border:1px solid var(--ipa-edge)}
 .ipa-related-head {display:flex;align-items:center;justify-content:space-between;color:var(--ipa-muted);font-size:12px;gap:4px}
-.ipa-related-head b {color:var(--ipa-accent);font:600 17px Arial,sans-serif}
+.ipa-related-head b {color:var(--ipa-accent);font:600 17px var(--font-ipa)}
 .ipa-related-head button {font-size:22px;background:transparent;color:var(--ipa-muted)}
 .ipa-related-keys {display:flex;gap:5px;overflow-x:auto;padding-bottom:3px;scrollbar-width:thin}
 .ipa-related-keys button {flex:1 0 44px}
