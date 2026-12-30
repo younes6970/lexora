@@ -24,7 +24,8 @@ try{
     const {fonts}=await cdp.send('CSS.getPlatformFontsForNode',{nodeId});
     assert.ok(fonts.length&&fonts.every(f=>f.isCustomFont&&f.familyName.toLowerCase().includes(expected.toLowerCase())),selector+': '+JSON.stringify(fonts));
    }
-   await actualFont('.brand','Andika');
+   // The approved wordmark is outlined artwork, independent of bundled text fonts.
+   assert.equal(await page.locator('header .brand').getAttribute('aria-label'),'Lexeno');
    await actualFont('main h1','Vazirmatn');
    await page.evaluate(async()=>{
     await Promise.all([document.fonts.load('400 18px Andika','əɪʃθ'),document.fonts.load('700 18px Andika','Window'),document.fonts.load('400 18px Vazirmatn','پژوهش')]);

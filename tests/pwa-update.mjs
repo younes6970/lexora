@@ -1,6 +1,6 @@
 import {chromium} from 'playwright';
 import {snapshot} from './local-fixture.mjs';
-import {BRAND_NAME,BRAND_WORDMARK,BRAND_TAGLINE} from '../src/brand.ts';
+import {BRAND_NAME,BRAND_TAGLINE} from '../src/brand.ts';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -72,7 +72,10 @@ try{
  assert.deepEqual(failures,[]);
  await p.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated');await ctx.setOffline(true);
  await p.goto(url+'?reopen=offline',{timeout:10000,waitUntil:'domcontentloaded'});
- assert.equal(await p.locator('header .brand').innerText(),BRAND_WORDMARK+'.');
+ await p.locator('header .brand img:visible').waitFor();
+ assert.equal(await p.locator('header .brand').getAttribute('aria-label'),BRAND_NAME);
+ assert.equal(await p.locator('header .brand img:visible').getAttribute('src'),'/brand/wordmark-'+(canSetTheme?'dark':'light')+'.svg');
+ assert.ok(await p.locator('header .brand img:visible').evaluate(img=>img.complete&&img.naturalWidth>0));
  assert.ok((await p.title()).startsWith(BRAND_NAME));
  assert.equal(await p.locator('html').getAttribute('data-theme'),canSetTheme?'dark':'light');
  assert.equal(await p.locator('html').evaluate(e=>getComputedStyle(e).getPropertyValue('--color-primary').trim().toUpperCase()),canSetTheme?'#A6B1FF':'#4054D6');

@@ -18,13 +18,14 @@ try{
   const state=await page.evaluate(()=>({
    mode:document.documentElement.dataset.theme,
    token:getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim().toUpperCase(),
-   brand:getComputedStyle(document.querySelector('.brand')).color,
+   brand:document.querySelector('.brand img.'+(document.documentElement.dataset.theme==='dark'?'brand-dark':'brand-light')).getAttribute('src'),
+   brandColor:getComputedStyle(document.querySelector('.brand')).color,
    parent:getComputedStyle(document.querySelector('.app')).backgroundColor,
    chrome:document.querySelector('meta[name=theme-color]').content.toUpperCase()
   }));
   assert.deepEqual(state,theme==='light'
-   ?{mode:'light',token:'#4054D6',brand:'rgb(64, 84, 214)',parent:'rgb(250, 248, 245)',chrome:'#FAF8F5'}
-   :{mode:'dark',token:'#A6B1FF',brand:'rgb(166, 177, 255)',parent:'rgb(20, 24, 41)',chrome:'#141829'});
+   ?{mode:'light',token:'#4054D6',brand:'/brand/wordmark-light.svg',brandColor:'rgb(25, 33, 61)',parent:'rgb(250, 248, 245)',chrome:'#FAF8F5'}
+   :{mode:'dark',token:'#A6B1FF',brand:'/brand/wordmark-dark.svg',brandColor:'rgb(243, 244, 252)',parent:'rgb(20, 24, 41)',chrome:'#141829'});
  }
  await appearance('light');
  await page.getByRole('button',{name:'تنظیمات',exact:true}).click();
