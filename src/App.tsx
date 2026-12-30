@@ -15,7 +15,7 @@ import {type SchedulerId,getPrompt,validateWord,normalizeAnswer,type LearningEng
 import {type LocalData,type Word,type Settings,nowISO,uid,newLocal,validateLocal,localCount,currentCard,startSession,reveal,grade,endSession,saveWord,deleteWord,testedContentChanged,seedSamples,applyPreferences,prepareEngine} from './domain.ts';
 import {loadLocal,saveLocal,LocalConflict,type RecordData} from './storage.ts';
 import {prepareAlerts,watchAlerts} from './alerts.ts';
-import {scheduleReminder,cancelReminder} from './reminders.ts';
+import {scheduleReminder,cancelReminder,reconcileDailyReminder} from './reminders.ts';
 
 const fa=formatNumber;
 const message=uiMessage;
@@ -321,6 +321,7 @@ export default function App(){
  const notify=useCallback((s:string)=>{setToast(s);if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(''),3600)},[]);
  useEffect(()=>{let mounted=true;void(async()=>{try{const r=await loadLocal(),data=await validateLocal(r.data),eng=await prepareEngine(data);if(!mounted)return;
   recordRef.current={...r,data};engineRef.current=eng;setRecord(recordRef.current);setEngine(eng);setClock(nowISO());
+  void reconcileDailyReminder(data.library.settings.reminderEnabled,data.library.settings.reminderTime).catch(()=>{if(mounted)notify(t('alerts.scheduleFailed'))});
  }catch(e){if(mounted)setFatal(message(e))}})();return()=>{mounted=false}},[]);
  useEffect(()=>{const timer=setInterval(()=>setClock(nowISO()),20_000);const refresh=()=>setClock(nowISO());window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}},[]);
  useEffect(()=>{if(!Capacitor.isNativePlatform())return;let remove:undefined|(()=>void);let cancelled=false;

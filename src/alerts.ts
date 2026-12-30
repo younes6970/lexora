@@ -4,10 +4,9 @@ import {Capacitor} from '@capacitor/core';
 import {LocalNotifications as local} from '@capacitor/local-notifications';
 
 import {replaceNativeReviews,upcoming} from './review-alerts.ts';
+import {notificationStyle} from './notification-style.ts';
 
 const native=Capacitor.isNativePlatform();
-const channelId='reviews';
-const sound=Capacitor.getPlatform()==='ios'?'default':undefined;
 const body=t('alerts.reviewBody');
 const denied=t('alerts.denied');
 
@@ -17,8 +16,7 @@ export async function prepareAlerts({request=true,review=true}={}){
   let permission=await local.checkPermissions();
   if(permission.display!=='granted'&&request)permission=await local.requestPermissions();
   if(permission.display!=='granted')throw new LocalizedError('alerts.denied');
-  if(review&&Capacitor.getPlatform()==='android')
-   await local.createChannel({id:channelId,name:t('alerts.channel'),importance:5,vibration:true});
+  await notificationStyle(review?'review':'daily');
  }else{
   if(!isSecureContext||!('Notification' in window))throw new LocalizedError('alerts.unsupported');
   const permission=Notification.permission==='granted'||!request?Notification.permission:await Notification.requestPermission();
@@ -77,11 +75,13 @@ export function watchAlerts(enabled:boolean,times:readonly number[],notify:(s:st
  async function sync(){
   if(stopped)return;
   if(native){
+   const style=future.length?await notificationStyle('review'):undefined;
+   if(stopped)return;
    await replaceNativeReviews({
     pending:async()=>(await local.getPending()).notifications,
     cancel:notifications=>local.cancel({notifications}),
     schedule:async entries=>{
-     await local.schedule({notifications:entries.map(({id,at})=>({id,title:BRAND_NAME,body,sound,channelId,
+     await local.schedule({notifications:entries.map(({id,at})=>({id,...style!,
       schedule:{at,allowWhileIdle:true},isExactNotification:false,autoCancel:true}))});
     },
    },future,obsolete);

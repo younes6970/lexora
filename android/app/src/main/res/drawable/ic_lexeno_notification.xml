@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="800" android:viewportHeight="800">
+    <!-- The approved two-card mark, in the monochrome alpha-mask format required by Android. -->
+    <group android:translateY="60">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+            android:pathData="M40.13989,60.73131 A12.5,12.5 0,0 1,49.5471,40 L259.47942,40 A32,32 0,0 1,283.56187,50.92785 L400,184 L516.43813,50.92785 A32,32 0,0 1,540.52058,40 L750.4529,40 A12.5,12.5 0,0 1,759.86011,60.73131 L526,328 L274,328 Z M546,80 H676 A7,7 0,0 1,676,94 H546 A7,7 0,0 1,546,80 Z"/>
+        <group android:pivotX="400" android:pivotY="340" android:rotation="180">
+            <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+                android:pathData="M40.13989,60.73131 A12.5,12.5 0,0 1,49.5471,40 L259.47942,40 A32,32 0,0 1,283.56187,50.92785 L400,184 L516.43813,50.92785 A32,32 0,0 1,540.52058,40 L750.4529,40 A12.5,12.5 0,0 1,759.86011,60.73131 L526,328 L274,328 Z M546,80 H676 A7,7 0,0 1,676,94 H546 A7,7 0,0 1,546,80 Z"/>
+        </group>
+    </group>
+</vector>

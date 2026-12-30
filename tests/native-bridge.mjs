@@ -12,8 +12,12 @@ try{
    if(os==='android')window.androidBridge={};
    else window.webkit={messageHandlers:{bridge:{}}};
    const methods={...(os==='android'?{LexoraHaptics:['tap']}:{Haptics:['impact']}),App:['getInfo','addListener','removeListener','minimizeApp'],DeviceSpeech:['speak'],
-    LexenoAppearance:['apply'],LocalNotifications:['checkPermissions','requestPermissions','createChannel','schedule','getPending','cancel']};
+    LexenoAppearance:['apply'],LocalNotifications:['checkPermissions','requestPermissions','createChannel','listChannels','schedule','getPending','cancel']};
    window.calls=[];
+   window.allow=sessionStorage.getItem('nativeAllow')==='yes';
+   const pending=()=>JSON.parse(sessionStorage.getItem('nativePending')||'[]');
+   const channels=()=>JSON.parse(sessionStorage.getItem('nativeChannels')||'[]');
+   const storePending=value=>sessionStorage.setItem('nativePending',JSON.stringify(value));
    window.Capacitor={
     PluginHeaders:Object.entries(methods).map(([name,names])=>({name,methods:names.map(name=>({name,rtype:name==='addListener'?'callback':'promise'}))})),
     nativeCallback(plugin,name,options,callback){window.back=callback;return 'listener'},
@@ -21,11 +25,15 @@ try{
      window.calls.push({plugin,name,options});
      if(name==='getInfo')return {version:'2.3.4'};
      if(name==='requestPermissions'||name==='checkPermissions')return {display:window.allow?'granted':'denied'};
-     if(name==='getPending')return {notifications:[]};
+     if(name==='getPending')return {notifications:pending()};
+     if(name==='listChannels')return {channels:channels()};
+     if(name==='createChannel'){sessionStorage.setItem('nativeChannels',JSON.stringify([...channels().filter(c=>c.id!==options.id),options]));return;}
+     if(name==='cancel'){storePending(pending().filter(n=>!options.notifications.some(c=>c.id===n.id)));return;}
      if(name==='schedule'&&options.notifications?.some(n=>n.id===77101)){
       if(window.failDailySchedule){window.failDailySchedule=false;throw new Error('test schedule failure')}
       if(window.holdDailySchedule){window.holdDailySchedule=false;await new Promise(resolve=>{window.releaseDailySchedule=resolve})}
      }
+     if(name==='schedule'){storePending([...pending().filter(n=>!options.notifications.some(c=>c.id===n.id)),...options.notifications]);return {notifications:options.notifications.map(({id})=>({id}))};}
     }
    };
    speechSynthesis.getVoices=()=>[];
@@ -151,6 +159,39 @@ try{
   assert.equal(await page.getByRole('button',{name:'ادامه تمرین',exact:true}).count(),0);
   await page.getByText('۱ کارت مرورشده امروز',{exact:true}).waitFor();
   assert.equal(await page.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).length),0);
+  // Both opted-in native notification types use the approved sound and branded icon/tint.
+  await click('تنظیمات');await page.getByRole('radio',{name:'تاریک',exact:true}).check();
+  await review.click();await page.locator('#settings-form[aria-busy="false"]').waitFor();
+  await page.waitForFunction(()=>window.calls.some(c=>c.name==='schedule'&&c.options.notifications?.some(n=>n.id>=77200&&n.id<77248)));
+  const nativeJobs=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('nativePending')));
+  const dailyJob=nativeJobs.find(n=>n.id===77101),reviewJob=nativeJobs.find(n=>n.id>=77200);
+  assert.equal(dailyJob.extra.notificationStyle,'silk-v1');assert.equal(reviewJob.extra.notificationStyle,'silk-v1');
+  assert.equal(reviewJob.title,'Lexeno');assert.match(reviewJob.body,/وقت مرور واژه‌هاست/);
+  if(platform==='android'){
+   const channelList=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('nativeChannels')));
+   assert.equal(dailyJob.channelId,'lexeno_daily_silk_v1');assert.equal(reviewJob.channelId,'lexeno_reviews_silk_v1');
+   assert.equal(reviewJob.smallIcon,'ic_lexeno_notification');assert.equal(reviewJob.iconColor.toUpperCase(),'#A6B1FF');
+   assert.ok(channelList.every(c=>c.sound==='lexeno_silk.wav'));
+   assert.equal(channelList.length,2);
+  }else{
+   assert.equal(dailyJob.sound,'lexeno_silk.wav');assert.equal(reviewJob.sound,'lexeno_silk.wav');
+   assert.equal(reviewJob.threadIdentifier,'lexeno-review');
+  }
+  // Existing opted-in daily job receives the new style on first launch, without a new permission prompt.
+  await page.evaluate(()=>{
+   sessionStorage.setItem('nativeAllow','yes');
+   const jobs=JSON.parse(sessionStorage.getItem('nativePending'));
+   for(const n of jobs)if(n.id===77101)delete n.extra;
+   sessionStorage.setItem('nativePending',JSON.stringify(jobs));
+  });
+  await page.reload();await page.getByRole('button',{name:'تنظیمات',exact:true}).waitFor();
+  await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('nativePending')).some(n=>n.id===77101&&n.extra?.notificationStyle==='silk-v1'));
+  const upgraded=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('nativePending')).filter(n=>n.id===77101));
+  assert.equal(upgraded.length,1);assert.equal(upgraded[0].schedule.on.hour,21);assert.equal(upgraded[0].schedule.on.minute,15);
+  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='requestPermissions').length),0);
+  await page.reload();await page.getByRole('button',{name:'تنظیمات',exact:true}).waitFor();
+  await page.waitForFunction(()=>window.calls.some(c=>c.name==='getPending'));
+  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.name==='schedule'&&c.options.notifications?.some(n=>n.id===77101)).length),0);
   assert.deepEqual(errors,[]);
   console.log(platform,'mock permission denial/grant, speech, reduced viewport and back passed');
   await page.close();
