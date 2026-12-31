@@ -13,6 +13,7 @@
     "test": "node --experimental-strip-types --test src/*.test.ts",
     "typecheck": "tsc --noEmit",
     "android": "npm run build && cap sync android && cap open android",
+    "android:release": "bash scripts/android-release.sh",
     "ios": "npm run build && cap sync ios && cap open ios",
     "test:browser": "node tests/browser-smoke.mjs && node tests/method-switch.mjs && node tests/review-alerts.mjs && node tests/category-mobile.mjs && node tests/category-integration.mjs && node tests/native-bridge.mjs && node tests/sheet-layout.mjs && node tests/method-info.mjs && node tests/daily-limit.mjs && node tests/theme.mjs && node tests/theme-load.mjs && node tests/fonts.mjs && node tests/branding.mjs && node tests/launch-loading.mjs && node tests/review-finish.mjs && node tests/word-save-errors.mjs && node tests/review-fields.mjs && node tests/category-direct-add.mjs",
     "test:stress": "node tests/release-stress.mjs && node tests/release-soak.mjs"

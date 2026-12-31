@@ -4,4 +4,9 @@ dist/
 test-results/
 android/.gradle/
 android/local.properties
+*.keystore
+*.jks
+*.p12
+*.pfx
+keystore.properties
 ios/App/Pods/
