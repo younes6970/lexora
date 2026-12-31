@@ -30,3 +30,20 @@ test('synchronous IndexedDB write exception aborts and leaves the record intact'
  const saved=await saveLocal(before.revision,next);
  assert.deepEqual(await loadLocal(),saved);
 });
+
+test('recovery atomically retains the previous record and its appearance, including failure and revision guard',async()=>{
+ const current=await loadLocal(),previous=await loadBackup(),replacement=newLocal();
+ const put=IDBObjectStore.prototype.put;
+ IDBObjectStore.prototype.put=function(...args){
+  if(args[1]==='active')throw new DOMException('Quota test','QuotaExceededError');
+  return put.apply(this,args);
+ };
+ try{await assert.rejects(saveLocal(current.revision,replacement,true,'dark'),{name:'QuotaExceededError'})}
+ finally{IDBObjectStore.prototype.put=put}
+ assert.deepEqual(await loadLocal(),current);assert.deepEqual(await loadBackup(),previous);
+ await assert.rejects(saveLocal(current.revision-1,replacement,true,'dark'),LocalConflict);
+ assert.deepEqual(await loadBackup(),previous);
+ await saveLocal(current.revision,replacement,true,'dark');
+ assert.deepEqual(await loadBackup(),{...current,backupTheme:'dark'});
+ assert.deepEqual((await loadLocal()).data,replacement);
+});

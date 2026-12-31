@@ -1,4 +1,5 @@
-import {getSavedTheme,saveTheme} from './theme.ts';
+import {getSavedTheme,saveTheme,type Theme} from './theme.ts';
+import {PersonalBackupSheet,type BackupMode} from './PersonalBackupSheet.tsx';
 import {BRAND_NAME,BRAND_TAGLINE} from './brand.ts';
 import {IpaKeyboard,fieldProps as ipaProps} from './IpaField.tsx';
 import {t,formatNumber,uiMessage,LocalizedError} from './i18n.ts';
@@ -13,7 +14,7 @@ import {version as packageVersion} from '../package.json';
 import {App as NativeApp} from '@capacitor/app';
 import {type SchedulerId,getPrompt,validateWord,normalizeAnswer,type LearningEngine,type GradeName,type Prompt} from './lexora-learning-engine.ts';
 import {type LocalData,type Word,type Settings,nowISO,uid,newLocal,validateLocal,localCount,currentCard,startSession,reveal,grade,endSession,saveWord,deleteWord,testedContentChanged,seedSamples,applyPreferences,prepareEngine} from './domain.ts';
-import {loadLocal,saveLocal,LocalConflict,type RecordData} from './storage.ts';
+import {loadLocal,loadBackup,saveLocal,LocalConflict,type RecordData} from './storage.ts';
 import {prepareAlerts,watchAlerts} from './alerts.ts';
 import {scheduleReminder,cancelReminder,reconcileDailyReminder} from './reminders.ts';
 
@@ -131,19 +132,18 @@ function WordEditor({ipaOpen,setIpaOpen,onListeningInfo,categories,initialCatego
   }}/>}
  </>;
 }
-function BackupPane(){
- const items=[
-  {title:t('backup.sendTitle'),hint:t('backup.sendHint'),path:'M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3'},
-  {title:t('backup.receiveTitle'),hint:t('backup.receiveHint'),path:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5'},
-  {title:t('backup.personalTitle'),hint:t('backup.personalHint'),path:'M12 3 4 6v6q0 6 8 9 8-3 8-9V6l-8-3Zm-4 9 3 3 5-6'},
- ];
+function BackupPane({busy,onOpen,revision}:{busy:boolean;onOpen:(mode:BackupMode)=>void;revision:number}){
+ const [previous,setPrevious]=useState(false);
+ useEffect(()=>{let active=true;void loadBackup().then(value=>{if(active)setPrevious(!!value)}).catch(()=>{});return()=>{active=false}},[revision]);
  return <details className="backup-pane">
-  <summary><span>{t('backup.heading')}</span><small>{t('backup.comingSoon')}</small></summary>
-  <ul>{items.map(item=><li key={item.title}>
-   <svg aria-hidden="true" viewBox="0 0 24 24"><path d={item.path}/></svg>
-   <div><strong>{item.title}</strong><p>{item.hint}</p></div>
-  </li>)}</ul>
-  <p className="thin">{t('backup.localOnly')}</p>
+  <summary><span>{t('backup.heading')}</span></summary>
+  <div className="backup-actions">
+   <p className="thin">{t('backup.personalHint')}</p>
+   <button type="button" className="primary" disabled={busy} onClick={()=>onOpen('export')}>{t('backup.export')}</button>
+   <button type="button" className="secondary" disabled={busy} onClick={()=>onOpen('import')}>{t('backup.import')}</button>
+   {previous&&<button type="button" className="quiet" disabled={busy} onClick={()=>onOpen('previous')}>{t('backup.restorePrevious')}</button>}
+  </div>
+  <ul><li><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3"/></svg><div><strong>{t('backup.future')}</strong> <small>{t('backup.comingSoon')}</small><p>{t('backup.futureHint')}</p></div></li></ul>
  </details>;
 }
 const dailyLimitChoices:readonly number[]=[0,5,10,30,75,100];
@@ -163,7 +163,7 @@ function AppVersion(){
  return <footer className="brand-footer"><Brand/><p className="brand-tagline" lang="en" dir="ltr">{BRAND_TAGLINE}</p><p className="app-version">{t('settings.version')} <bdi dir="ltr">{version}</bdi></p></footer>;
 }
 
-function SettingsPage({data,onClose,onSave,busy,onSavingChange,onMethodInfo,onNotificationInfo}:{data:LocalData;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId)=>Promise<void>;busy:boolean;onSavingChange:(saving:boolean)=>void;onMethodInfo:(method:SchedulerId)=>void;onNotificationInfo:(kind:NotificationKind)=>void}){
+function SettingsPage({data,onClose,onSave,busy,onSavingChange,onMethodInfo,onNotificationInfo,onBackup,revision}:{data:LocalData;revision:number;onBackup:(mode:BackupMode)=>void;onClose:()=>void;onSave:(settings:Settings,limit:number,method:SchedulerId)=>Promise<void>;busy:boolean;onSavingChange:(saving:boolean)=>void;onMethodInfo:(method:SchedulerId)=>void;onNotificationInfo:(kind:NotificationKind)=>void}){
  const [theme,setTheme]=useState(getSavedTheme);
  const [method,setMethod]=useState(data.library.engine.schedulerId);
  const [prefs,setPrefs]=useState(data.library.settings),[limit,setLimit]=useState(data.library.engine.policy.newCardsPerDay),[error,setError]=useState(''),[saving,setSaving]=useState(false);
@@ -255,7 +255,7 @@ function SettingsPage({data,onClose,onSave,busy,onSavingChange,onMethodInfo,onNo
  </fieldset>
  {error&&<p id="settings-save-error" role="alert" className="error">{error}</p>}
  </div>
- <BackupPane/>
+ <BackupPane busy={locked} onOpen={onBackup} revision={revision}/>
  <AppVersion/>
  </main>
  </section>
@@ -313,6 +313,8 @@ export default function App(){
  const [listeningInfo,setListeningInfo]=useState(false);
  const [methodInfo,setMethodInfo]=useState<SchedulerId|null>(null);
  const [notificationInfo,setNotificationInfo]=useState<NotificationKind|null>(null);
+ const [backupMode,setBackupMode]=useState<BackupMode|null>(null);
+ const [restoreEpoch,setRestoreEpoch]=useState(0);
  const recordRef=useRef<RecordData|null>(null),engineRef=useRef<LearningEngine|null>(null),lock=useRef(false),toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const settingsTrigger=useRef<HTMLButtonElement>(null);
  const settingsSavingRef=useRef(false);
@@ -325,10 +327,10 @@ export default function App(){
  }catch(e){if(mounted)setFatal(message(e))}})();return()=>{mounted=false}},[]);
  useEffect(()=>{const timer=setInterval(()=>setClock(nowISO()),20_000);const refresh=()=>setClock(nowISO());window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}},[]);
  useEffect(()=>{if(!Capacitor.isNativePlatform())return;let remove:undefined|(()=>void);let cancelled=false;
-  void NativeApp.addListener('backButton',()=>{if(lock.current||busy||settingsSavingRef.current||settingsSaving)return;if(ipaOpen)setIpaOpen(false);else if(listeningInfo)setListeningInfo(false);else if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(methodInfo!==null)setMethodInfo(null);else if(notificationInfo!==null)setNotificationInfo(null);else if(settings)setSettings(false);else if(reviewOpen){if(recordRef.current?.data.session?.finished){void commit(d=>endSession(d)).then(saved=>{if(saved){setReviewOpen(false);setTab('today')}})}else{setReviewOpen(false);setTab('today')}}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
+  void NativeApp.addListener('backButton',()=>{if(lock.current||busy||settingsSavingRef.current||settingsSaving)return;if(ipaOpen)setIpaOpen(false);else if(listeningInfo)setListeningInfo(false);else if(editor!==undefined)setEditor(undefined);else if(managing)setManaging(false);else if(backupMode!==null)setBackupMode(null);else if(methodInfo!==null)setMethodInfo(null);else if(notificationInfo!==null)setNotificationInfo(null);else if(settings)setSettings(false);else if(reviewOpen){if(recordRef.current?.data.session?.finished){void commit(d=>endSession(d)).then(saved=>{if(saved){setReviewOpen(false);setTab('today')}})}else{setReviewOpen(false);setTab('today')}}else if(tab==='words')setTab('today');else void NativeApp.minimizeApp()}).then(handle=>{if(cancelled)void handle.remove();else remove=()=>void handle.remove()});
   return()=>{cancelled=true;remove?.()};
- },[editor,managing,settings,reviewOpen,tab,busy,settingsSaving,methodInfo,notificationInfo,listeningInfo,ipaOpen]);
- async function commit(change:(d:LocalData,e:LearningEngine)=>LocalData,backup=false,inlineError=false):Promise<boolean>{
+ },[editor,managing,settings,reviewOpen,tab,busy,settingsSaving,methodInfo,notificationInfo,listeningInfo,ipaOpen,backupMode]);
+ async function commit(change:(d:LocalData,e:LearningEngine)=>LocalData,backup=false,inlineError=false,backupTheme?:Theme):Promise<boolean>{
   if(lock.current||!recordRef.current||!engineRef.current){
    if(inlineError)throw new LocalizedError('editor.saveBusy');
    return false;
@@ -342,7 +344,7 @@ export default function App(){
    stage='editor.engineFailed';
    const eng=await prepareEngine(next,oldEngine);
    stage='editor.storageFailed';
-   const saved=await saveLocal(current.revision,next,backup);
+   const saved=await saveLocal(current.revision,next,backup,backupTheme);
    // IndexedDB has committed a structured clone. Retain the immutable in-memory
    // journal references so session-only edits do not replay history again.
    const committed={revision:saved.revision,data:next};
@@ -438,11 +440,18 @@ export default function App(){
    return saved.library.membership[w.id]===category?saved:moveWords(saved,[w.id],category);
   },false,true)){setEditor(undefined);notify(t('editor.saved'))}} } onDelete={async id=>{if(await commit(d=>deleteWord(d,id))){setEditor(undefined);notify(t('editor.deleted'))}}}/>}
  {editor!==undefined&&listeningInfo&&<ListeningInfo onClose={()=>setListeningInfo(false)}/>}
- {settings&&<SettingsPage onMethodInfo={setMethodInfo} onNotificationInfo={setNotificationInfo} onSavingChange={saving=>{settingsSavingRef.current=saving;setSettingsSaving(saving)}} data={data} busy={busy} onClose={()=>setSettings(false)} onSave={async(prefs,limit,method)=>{
+ {settings&&<SettingsPage key={restoreEpoch} revision={record.revision} onBackup={setBackupMode} onMethodInfo={setMethodInfo} onNotificationInfo={setNotificationInfo} onSavingChange={saving=>{settingsSavingRef.current=saving;setSettingsSaving(saving)}} data={data} busy={busy} onClose={()=>setSettings(false)} onSave={async(prefs,limit,method)=>{
   if(!await commit(d=>{
    if(d!==data)throw new LocalizedError('settings.changed');
    return applyPreferences(d,prefs,limit,method);
   }))throw new LocalizedError('settings.saveFailed');
+ }}/>}
+ {settings&&backupMode!==null&&<PersonalBackupSheet mode={backupMode} data={data} onClose={()=>setBackupMode(null)} onBusy={saving=>{settingsSavingRef.current=saving;setSettingsSaving(saving)}} onDone={text=>{setBackupMode(null);notify(text)}} onRestore={async(next,theme)=>{
+  // Revalidate/replay before an atomic revision-protected replacement.
+  // Device notification settings are already preserved by the backup parser.
+  // Current data and appearance become the local rollback source in the same transaction.
+  if(!await commit(current=>{if(current!==data)throw new LocalizedError('settings.changed');return next},true,true,getSavedTheme()))throw new LocalizedError('backup.restoreFailed');
+  saveTheme(theme);setRestoreEpoch(value=>value+1);
  }}/>}
  {settings&&methodInfo!==null&&<MethodInfo method={methodInfo} onClose={()=>setMethodInfo(null)}/>}
  {settings&&notificationInfo!==null&&<NotificationInfo kind={notificationInfo} onClose={()=>setNotificationInfo(null)}/>}

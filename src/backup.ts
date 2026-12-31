@@ -1,24 +1,34 @@
-import {t,LocalizedError} from './i18n.ts';
-import {Capacitor} from '@capacitor/core';
-import {Filesystem,Directory,Encoding} from '@capacitor/filesystem';
-import {Share} from '@capacitor/share';
-import {serializeBackup,parseBackup,MAX_BACKUP_BYTES} from './backup-format.ts';
+import {LocalizedError} from './i18n.ts';
+import {Capacitor,registerPlugin} from '@capacitor/core';
+import {Filesystem,Directory} from '@capacitor/filesystem';
+import {encryptPersonalBackup,decryptPersonalBackup,MAX_PERSONAL_BACKUP_BYTES} from './personal-backup.ts';
 import type {LocalData} from './domain.ts';
+import type {Theme} from './theme.ts';
 
-export async function exportBackup(data:LocalData):Promise<void>{
- const payload=serializeBackup(data);const filename='lexeno-backup.json';
- if(Capacitor.isNativePlatform()){
-  const available=await Share.canShare();if(!available.value)throw new LocalizedError('backup.shareUnavailable');
-  // The cache file is replaced on each explicit export. The OS sheet lets the user decide where it goes.
-  const result=await Filesystem.writeFile({path:filename,data:payload,directory:Directory.Cache,encoding:Encoding.UTF8});
-  await Share.share({title:t('backup.shareTitle'),files:[result.uri],dialogTitle:t('backup.shareDialog')});
+const filename='Lexeno-backup.lexeno';
+const nativeBackup=registerPlugin<{save:()=>Promise<{saved:boolean}>}>('LexenoBackup');
+function base64(bytes:Uint8Array){
+ const chunks:string[]=[];
+ for(let offset=0;offset<bytes.length;offset+=0x6000)chunks.push(btoa(String.fromCharCode(...bytes.subarray(offset,offset+0x6000))));
+ return chunks.join('');
+}
+export async function exportBackup(data:LocalData,theme:Theme,password:string):Promise<boolean>{
+ const native=Capacitor.isNativePlatform();
+ if(native&&!Capacitor.isPluginAvailable('LexenoBackup'))throw new LocalizedError('backup.shareUnavailable');
+ const payload=await encryptPersonalBackup(data,theme,password,native);
+ if(native){
+  // Only ciphertext enters the cache and OS file chooser. Never write plaintext.
+  await Filesystem.writeFile({path:filename,data:base64(payload),directory:Directory.Cache});
+  try{return (await nativeBackup.save()).saved}
+  finally{await Filesystem.deleteFile({path:filename,directory:Directory.Cache}).catch(()=>{/* Ciphertext only; the next export overwrites it. */})}
  }else{
-  const blob=new Blob([payload],{type:'application/json'}),url=URL.createObjectURL(blob);
+  const blob=new Blob([payload],{type:'application/octet-stream'}),url=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),30_000);
+  setTimeout(()=>URL.revokeObjectURL(url),30_000);return true;
  }
 }
-export async function importBackupFile(file:File,current:LocalData):Promise<LocalData>{
- if(file.size>MAX_BACKUP_BYTES)throw new LocalizedError('backup.tooLarge');
- return parseBackup(await file.text(),current);
+export async function importBackupFile(file:File,password:string,current:LocalData){
+ if(file.size>MAX_PERSONAL_BACKUP_BYTES)throw new LocalizedError('backup.tooLarge');
+ // File chooser accepts arbitrary providers; the authenticated format, not the filename, decides.
+ return decryptPersonalBackup(new Uint8Array(await file.arrayBuffer()),password,current,Capacitor.isNativePlatform());
 }

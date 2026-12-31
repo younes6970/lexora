@@ -75,7 +75,7 @@ try{
  await context.setOffline(true);
  await page.reload();await page.getByRole('heading',{name:'امروز'}).waitFor();
  await page.getByRole('button',{name:'واژه‌های من'}).click();await page.locator('#search').fill('notebook');await page.getByRole('button',{name:/Notebook/}).waitFor();
- // The read-only preview must also work offline.
+ // Personal recovery UI is available offline; deck exchange remains unavailable.
  await page.getByRole('button',{name:'تنظیمات'}).click();
  await page.getByText('FSRS-7 (پیشنهادی)',{exact:true}).waitFor();
  assert.equal(await page.locator('#reminder-time').count(),0);
@@ -85,11 +85,12 @@ try{
  assert.equal(await page.locator('.app-version bdi').innerText(),pkg.version);
  const backup=page.locator('.backup-pane');
  const before=await snapshot(page);
- assert.equal(await backup.locator('summary small').innerText(),'به‌زودی');
  await backup.locator('summary').tap();
- assert.equal(await backup.locator('li').count(),3);
- assert.match(await backup.innerText(),/JSON/);
- assert.equal(await backup.locator('button,input,a,form').count(),0);
+ assert.equal(await backup.locator('li').count(),1);
+ assert.match(await backup.innerText(),/به‌زودی/);
+ assert.equal(await backup.getByRole('button',{name:'ساخت پشتیبان'}).count(),1);
+ assert.equal(await backup.getByRole('button',{name:'بازیابی پشتیبان'}).count(),1);
+ assert.equal(await backup.locator('li button,li a,li input').count(),0);
  await backup.locator('summary').tap();
  assert.deepEqual((await snapshot(page)).data,before.data);
  await page.getByRole('button',{name:'بازگشت',exact:true}).click();
@@ -251,5 +252,5 @@ try{
   await p.keyboard.press('Escape');
  }finally{await rest.close()}
  assert.deepEqual(errors,[]);
- console.log('Mobile Chromium smoke passed: all four card modes, simplified review and finish, RTL bounds, hidden answer, actual grade intervals, resume, final grading, local vocabulary, offline reopen and read-only transfer preview. No page errors.');
+ console.log('Mobile Chromium smoke passed: all four card modes, simplified review and finish, RTL bounds, hidden answer, actual grade intervals, resume, final grading, local vocabulary, offline reopen and separate personal recovery controls. No page errors.');
 }finally{await browser.close()}

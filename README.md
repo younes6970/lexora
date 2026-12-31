@@ -35,7 +35,7 @@ The v1 reader requires the original pinned FSRS version. The v2 reader retains `
 
 Settings → «روش مرور» changes the global method after confirmation. The current session ends and the selected scheduler replays the original events at their recorded times. FSRS-7 and SM-2 always offer four live grades; Leitner always offers Again and Good. The active engine exposes its supported grades, with no user-facing grade-count setting. The legacy advancedGrades field is retained only for v3 backup compatibility.
 
-Settings → «انتقال و پشتیبان‌گیری» is currently a read-only “coming soon” preview. File import, export, previous-backup restoration and category sharing are not exposed in this release. The existing JSON serializer, validator, migration and previous-record recovery format remain compatible; invalid or unsupported data cannot replace local data. Clearing or uninstalling the app may erase local study history until an explicit personal backup/recovery flow is available.
+Settings → «پشتیبان شخصی» builds a password-encrypted .lexeno file, or validates and restores the entire personal library. The user chooses a location outside the app using the native document picker or web download. Recovery requires the password and explicit replacement confirmation. It retains a previous local recovery record; device-specific alert preferences and installation identity remain local. General JSON import/export, category sharing, and all paid entitlements remain unavailable and separate from recovery. See [personal recovery contract](docs/PERSONAL-BACKUP.md).
 
 ## Native setup
 
@@ -79,4 +79,4 @@ With the same production preview running, use `npm run test:stress` for syntheti
 
 ## Scope
 
-Mobile-only V3 UI, progressively disclosed details, listening/cloze, method-specific response options, settings and a read-only transfer/backup preview. No deployment, paid external API, analytics tracking, store submission or signed build is included.
+Mobile-only V3 UI, progressively disclosed details, listening/cloze, method-specific response options, settings and encrypted private recovery. No deployment, paid external API, analytics tracking, store submission or signed build is included.

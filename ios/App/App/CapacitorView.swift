@@ -16,6 +16,7 @@ final class LexoraBridgeViewController: CAPBridgeViewController {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(LexoraHaptics())
         bridge?.registerPluginInstance(LexenoAppearance())
+        bridge?.registerPluginInstance(LexenoBackup())
     }
 }
 
@@ -60,5 +61,49 @@ final class LexenoAppearance: CAPPlugin, CAPBridgedPlugin {
             }
             call.resolve()
         }
+    }
+}
+
+
+// The Files document picker saves a copy outside the application sandbox.
+// The only source is the authenticated encrypted cache file; no arbitrary path.
+@objc(LexenoBackup)
+final class LexenoBackup: CAPPlugin, CAPBridgedPlugin, UIDocumentPickerDelegate {
+    let identifier = "LexenoBackup"
+    let jsName = "LexenoBackup"
+    let pluginMethods = [CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise)]
+    private var pending: CAPPluginCall?
+
+    @objc func save(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard self.pending == nil,
+                  let controller = self.bridge?.viewController,
+                  controller.presentedViewController == nil,
+                  let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
+                call.reject("File picker unavailable")
+                return
+            }
+            let url = cache.appendingPathComponent("Lexeno-backup.lexeno")
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                call.reject("Encrypted backup unavailable")
+                return
+            }
+            let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+            picker.delegate = self
+            // Full-screen presentation keeps cancellation explicit via the system picker.
+            picker.modalPresentationStyle = .fullScreen
+            self.pending = call
+            controller.present(picker, animated: true)
+        }
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        pending?.resolve(["saved": !urls.isEmpty])
+        pending = nil
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        pending?.resolve(["saved": false])
+        pending = nil
     }
 }

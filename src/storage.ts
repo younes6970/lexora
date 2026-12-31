@@ -1,5 +1,6 @@
 import {newLocal,type LocalData} from './domain.ts';
-export type RecordData={revision:number;data:LocalData};
+import type {Theme} from './theme.ts';
+export type RecordData={revision:number;data:LocalData;backupTheme?:Theme};
 // Legacy on-disk database name: keep it across the Lexeno rebrand.
 const DB='lexora.local.v1', STORE='state', ACTIVE='active',BACKUP='backup';
 let connection:Promise<IDBDatabase>|undefined;
@@ -12,7 +13,7 @@ async function readKey(key:string):Promise<RecordData|undefined>{const db=await 
 export async function loadLocal():Promise<RecordData>{return (await readKey(ACTIVE))??{revision:0,data:newLocal()}}
 export async function loadBackup():Promise<RecordData|undefined>{return readKey(BACKUP)}
 export class LocalConflict extends Error{constructor(){super('Local state changed in another tab. Reload before continuing.');this.name='LocalConflict'}}
-export async function saveLocal(expectedRevision:number,data:LocalData,backupCurrent=false):Promise<RecordData>{
+export async function saveLocal(expectedRevision:number,data:LocalData,backupCurrent=false,backupTheme?:Theme):Promise<RecordData>{
  const db=await open();return new Promise((resolve,reject)=>{
   const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE),req=store.get(ACTIVE);
   let result:RecordData|undefined,problem:unknown;
@@ -20,7 +21,7 @@ export async function saveLocal(expectedRevision:number,data:LocalData,backupCur
    if((current?.revision??0)!==expectedRevision){problem=new LocalConflict();tx.abort();return}
    try{
     result={revision:expectedRevision+1,data:structuredClone(data)};
-    if(backupCurrent&&current)store.put(current,BACKUP);
+    if(backupCurrent&&current)store.put(backupTheme?{...current,backupTheme}:current,BACKUP);
     store.put(result,ACTIVE);
    }catch(error){problem=error;tx.abort()}
   };

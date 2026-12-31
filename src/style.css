@@ -222,3 +222,16 @@ header{padding-top:max(18px,env(safe-area-inset-top))}.review{padding-top:max(12
 .answer-alternatives{max-width:100%;font-size:13px;line-height:1.55;color:var(--color-muted);overflow-wrap:anywhere;direction:rtl}
 .answer-alternatives bdi[lang=en]{font-family:var(--font-english)}
 .review-center:has(.answer-alternatives){flex-shrink:0;min-width:0}
+
+/* Private recovery, not the future deck-sharing flow. */
+.backup-actions { display:grid; gap:10px; padding:4px 4px 10px }
+.backup-actions button { min-height:44px; width:100% }
+.backup-actions .secondary { border:1px solid var(--color-border); border-radius:14px; color:var(--color-primary); background:var(--color-surface); font:inherit; cursor:pointer }
+.backup-pane li small { color:var(--color-muted); font-size:11px }
+.personal-backup-form { display:grid; gap:10px }
+.personal-backup-form p { margin:0; line-height:1.7 }
+.personal-backup-form label { margin:4px 0 0 }
+.personal-backup-form input[type=file] { max-width:100%; min-width:0; height:auto; padding:10px; font:inherit; color:var(--color-text) }
+.personal-backup-form input::file-selector-button { border:0; border-radius:9px; padding:8px; background:var(--color-primary-soft); color:var(--color-primary); font:inherit }
+.backup-preview { display:grid; gap:8px; padding:14px; border-radius:12px; background:var(--color-primary-soft); color:var(--color-text) }
+.backup-replace { background:var(--color-error); color:var(--color-surface) }

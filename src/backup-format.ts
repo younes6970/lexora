@@ -3,7 +3,7 @@ import {withDeviceSettings,validateLocal, type LocalData} from './domain.ts';
 // Stable wire-format marker for legacy backups and readers.
 export const BACKUP_FORMAT='lexora-backup' as const;
 export const MAX_BACKUP_BYTES=50*1024*1024;
-/** Portable plain JSON, explicitly exported by the user. No credentials. */
+/** Legacy internal serializer for compatibility fixtures and migration tests; never a public plaintext export. */
 export function serializeBackup(data:LocalData,at=new Date().toISOString()):string{
  return JSON.stringify({format:BACKUP_FORMAT,version:3,exportedAt:at,data},null,2);
 }
