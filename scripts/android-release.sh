@@ -61,5 +61,16 @@ sound_path=$(awk '
 [[ "$sound_path" =~ ^res/[a-zA-Z0-9_./-]+[.]wav$ ]] || fail "Missing default raw/lexeno_silk WAV in APK resource table."
 unzip -p "$apk" "$sound_path" | cmp - android/app/src/main/res/raw/lexeno_silk.wav || fail "Packaged Silk sound differs from source."
 echo "Verified Silk sound: $sound_path"
+# For every public update supply the exact previous store-distributed APK.
+# versionCode 1 is the only first-release exception. The candidate's own
+# metadata is authoritative, including for --sign-only.
+candidate_code=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" "$tmp/badging")
+[[ "$candidate_code" =~ ^[0-9]+$ ]] || fail "Could not read candidate versionCode."
+if (( candidate_code > 1 )) && [[ -z "${LEXENO_PREVIOUS_APK:-}" ]]; then
+  fail "Set LEXENO_PREVIOUS_APK to the previous published, signed release APK before signing an update."
+fi
+if [[ -n "${LEXENO_PREVIOUS_APK:-}" ]]; then
+  LEXENO_ANDROID_BUILD_TOOLS="$tools" bash scripts/check-android-update.sh "$LEXENO_PREVIOUS_APK" "$apk"
+fi
 mv "$apk" "$out/Lexeno.apk"
 shasum -a 256 "$out/Lexeno.apk"
