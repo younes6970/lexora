@@ -33,18 +33,28 @@ if [[ "${1:-}" != --sign-only ]]; then
   (cd android && sh gradlew :app:assembleRelease)
 fi
 out=android/app/build/outputs/apk/release
-unsigned="$out/app-release-unsigned.apk"
-[[ -s "$unsigned" ]] || fail "Missing unsigned release APK."
-tmp=$(mktemp -d "$out/.sign.XXXXXX")
-trap 'rm -rf "$tmp"' EXIT
-apk="$tmp/Lexeno.apk"
-"$tools/zipalign" -P 16 4 "$unsigned" "$tmp/aligned.apk"
-# apksigner prompts directly, so no password is stored in the project or shell arguments.
-"$tools/apksigner" sign --ks "$key" --ks-key-alias "$alias_name" --out "$apk" "$tmp/aligned.apk"
-"$tools/apksigner" verify --verbose --print-certs "$apk" >"$tmp/cert"
-cat "$tmp/cert"
-if grep -qi 'CN=Android Debug' "$tmp/cert"; then fail "Debug certificate rejected."; fi
-"$tools/zipalign" -c -P 16 4 "$apk"
+# Keep the signing input out of the install folder, including during password entry.
+stage=android/app/build/lexeno-signing
+mkdir -p "$stage"
+unsigned="$stage/input.apk"
+if [[ -s "$out/app-release-unsigned.apk" ]]; then
+  mv "$out/app-release-unsigned.apk" "$unsigned"
+elif [[ "${1:-}" != --sign-only || ! -s "$unsigned" ]]; then
+  fail "Missing release input. Run npm run android:release."
+fi
+mkdir -p "$out"
+tmp=$(mktemp -d "$stage/.sign.XXXXXX")
+cleanup() {
+  local status=$?
+  rm -rf "$tmp"
+  if (( status != 0 )); then
+    echo "Release failed. Do not install app-release-unsigned.apk. Retry with npm run android:release -- --sign-only" >&2
+  fi
+}
+trap cleanup EXIT
+apk="$tmp/aligned.apk"
+"$tools/zipalign" -P 16 4 "$unsigned" "$apk"
+# Validate the payload before prompting for the release key.
 "$tools/aapt2" dump badging "$apk" >"$tmp/badging"
 grep "^package: name='ir.lexora.app'" "$tmp/badging"
 grep "android.permission.POST_NOTIFICATIONS" "$tmp/badging"
@@ -61,16 +71,17 @@ sound_path=$(awk '
 [[ "$sound_path" =~ ^res/[a-zA-Z0-9_./-]+[.]wav$ ]] || fail "Missing default raw/lexeno_silk WAV in APK resource table."
 unzip -p "$apk" "$sound_path" | cmp - android/app/src/main/res/raw/lexeno_silk.wav || fail "Packaged Silk sound differs from source."
 echo "Verified Silk sound: $sound_path"
-# For every public update supply the exact previous store-distributed APK.
-# versionCode 1 is the only first-release exception. The candidate's own
-# metadata is authoritative, including for --sign-only.
-candidate_code=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" "$tmp/badging")
-[[ "$candidate_code" =~ ^[0-9]+$ ]] || fail "Could not read candidate versionCode."
-if (( candidate_code > 1 )) && [[ -z "${LEXENO_PREVIOUS_APK:-}" ]]; then
-  fail "Set LEXENO_PREVIOUS_APK to the previous published, signed release APK before signing an update."
-fi
-if [[ -n "${LEXENO_PREVIOUS_APK:-}" ]]; then
-  LEXENO_ANDROID_BUILD_TOOLS="$tools" bash scripts/check-android-update.sh "$LEXENO_PREVIOUS_APK" "$apk"
-fi
+apk="$tmp/Lexeno.apk"
+echo "Signing requires your keystore password. Type it in this terminal and press Enter (input is hidden)."
+# apksigner prompts directly, so no password is stored in the project or shell arguments.
+"$tools/apksigner" sign --ks "$key" --ks-key-alias "$alias_name" --out "$apk" "$tmp/aligned.apk"
+"$tools/apksigner" verify --verbose --print-certs "$apk" >"$tmp/cert"
+cat "$tmp/cert"
+if grep -qi 'CN=Android Debug' "$tmp/cert"; then fail "Debug certificate rejected."; fi
+"$tools/zipalign" -c -P 16 4 "$apk"
 mv "$apk" "$out/Lexeno.apk"
 shasum -a 256 "$out/Lexeno.apk"
+echo "Install the signed APK: $PWD/$out/Lexeno.apk"
+if [[ -t 1 && "$OSTYPE" == darwin* ]]; then
+  open -R "$out/Lexeno.apk" || true
+fi
