@@ -79,6 +79,11 @@ echo "Signing requires your keystore password. Type it in this terminal and pres
 cat "$tmp/cert"
 if grep -qi 'CN=Android Debug' "$tmp/cert"; then fail "Debug certificate rejected."; fi
 "$tools/zipalign" -c -P 16 4 "$apk"
+code=$(sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p" "$tmp/badging")
+[[ "$code" =~ ^[1-9][0-9]*$ ]] || fail "Invalid Android versionCode."
+if (( code > 1 )) || [[ -n "${LEXENO_PREVIOUS_APK:-}" ]]; then
+  bash scripts/check-android-update.sh "${LEXENO_PREVIOUS_APK:?Set LEXENO_PREVIOUS_APK to the distributed APK}" "$apk"
+fi
 mv "$apk" "$out/Lexeno.apk"
 shasum -a 256 "$out/Lexeno.apk"
 echo "Install the signed APK: $PWD/$out/Lexeno.apk"
